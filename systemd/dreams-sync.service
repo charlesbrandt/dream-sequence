@@ -1,0 +1,11 @@
+[Unit]
+Description=Commit and push dreams collection metadata
+Documentation=file://%h/dreams/toolkit/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/dreams/toolkit/sync.py
+# Never let a stuck git call pile up runs on top of each other.
+TimeoutStartSec=300

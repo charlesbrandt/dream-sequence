@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+renders/*
+!renders/manifest.jsonl
+build/
+node_modules/
+target/

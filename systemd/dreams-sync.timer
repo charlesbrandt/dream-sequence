@@ -1,0 +1,12 @@
+[Unit]
+Description=Sync dreams collection metadata every 10 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+# Survive the machine being down at the scheduled moment -- the render host crashes.
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
