@@ -1,0 +1,114 @@
+# Memory and version requirements per model, used by preflight.py.
+#
+# `requires_gb` is weights + working headroom. These are estimates, not measured
+# peaks -- tune them when a real run proves them wrong, and prefer raising one
+# after an OOM to discovering the same OOM twice.
+
+profiles:
+
+  minimax_h3:
+    label: "MiniMax H3 (fl2va, fp8_scaled)"
+    min_comfyui: "0.30.0"
+    weights_gb: 78.3
+    requires_gb: 108        # weights + ~30 GB activations
+    files:
+      - {path: "diffusion_models/minimax_h3_fl2va_pruned_fp8_scaled.safetensors", gb: 21.0}
+      - {path: "text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors", gb: 51.5}
+      - {path: "vae/minimax_h3_video_vae_fp16.safetensors", gb: 5.2}
+      - {path: "vae/minimax_h3_audio_vae_fp32.safetensors", gb: 0.6}
+    notes: >
+      Took the render host down with a global OOM on 2026-08-08 (kernel OOM-killer hit
+      the ComfyUI container, box rebooted). The weights alone are 78 GB on a
+      132 GB box, so anything else resident can push a run over. Do not launch
+      with another model still loaded.
+    typical_runtime_s:
+      "864x480x124@20": 2918      # measured 2026-08-08, fp8 emulated on ROCm
+
+  wan22_i2v_14b:
+    label: "WAN 2.2 I2V 14B (fp8_scaled)"
+    min_comfyui: "0.19.0"
+    weights_gb: 28.0
+    requires_gb: 48
+    files:
+      - {path: "diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", gb: 14.0}
+      - {path: "diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", gb: 14.0}
+      - {path: "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", gb: 6.7}
+      - {path: "vae/wan_2.1_vae.safetensors", gb: 0.3}
+    typical_runtime_s:
+      "832x480x81@20": 1200
+
+  wan22_ti2v_5b:
+    label: "WAN 2.2 TI2V 5B (fp16)"
+    min_comfyui: "0.19.0"
+    weights_gb: 16.0
+    requires_gb: 64        # measured: free memory fell 59 GB at 864x576x121, 2026-12-12
+    files:
+      - {path: "diffusion_models/wan2.2_ti2v_5B_fp16.safetensors", gb: 9.4}
+      - {path: "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", gb: 6.7}
+      - {path: "vae/wan2.2_vae.safetensors", gb: 0.3}
+    typical_runtime_s:
+      "832x480x81@20": 348        # at cfg 1
+      "864x576x121@20": 1095       # at cfg 5, measured 2026-12-12
+
+  flux1dev:
+    label: "Flux 1 Dev (fp8)"
+    min_comfyui: "0.19.0"
+    weights_gb: 17.0
+    requires_gb: 28
+    files:
+      - {path: "checkpoints/flux1-dev-fp8.safetensors", gb: 17.0}
+    typical_runtime_s:
+      "1344x768@20": 90
+
+  flux1krea:
+    label: "Flux 1 Krea Dev (fp8_scaled)"
+    min_comfyui: "0.19.0"
+    weights_gb: 17.4
+    requires_gb: 28
+    files:
+      - {path: "diffusion_models/flux1-krea-dev_fp8_scaled.safetensors", gb: 11.9}
+      - {path: "text_encoders/clip_l.safetensors", gb: 0.24}
+      - {path: "text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors", gb: 5.15}
+      - {path: "vae/ae.safetensors", gb: 0.33}
+    typical_runtime_s:
+      "1568x672@20": 90
+
+  hidream:
+    label: "HiDream I1 Full (fp8)"
+    min_comfyui: "0.19.0"
+    weights_gb: 33.3
+    requires_gb: 52
+    files:
+      - {path: "diffusion_models/hidream_i1_full_fp8.safetensors", gb: 17.1}
+      - {path: "text_encoders/clip_l_hidream.safetensors", gb: 0.24}
+      - {path: "text_encoders/clip_g_hidream.safetensors", gb: 1.38}
+      - {path: "text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors", gb: 5.15}
+      - {path: "text_encoders/llama_3.1_8b_instruct_fp8_scaled.safetensors", gb: 9.08}
+      - {path: "vae/ae.safetensors", gb: 0.33}
+    typical_runtime_s:
+      "1568x672@28": 240
+
+  flux2dev:
+    label: "Flux 2 Dev (fp8 mixed)"
+    min_comfyui: "0.30.0"     # CLIPLoader type `flux2`
+    weights_gb: 71.4
+    requires_gb: 96           # estimate: the Mistral encoder alone is 35.6 GB
+    files:
+      - {path: "diffusion_models/flux2_dev_fp8mixed.safetensors", gb: 35.4}
+      - {path: "text_encoders/mistral_3_small_flux2_bf16.safetensors", gb: 35.5}
+      - {path: "vae/flux2-vae.safetensors", gb: 0.33}
+    notes: >
+      Never rendered on this machine. The memory figure is unmeasured, and at
+      71 GB of weights on a 132 GB box it sits in the same risk class as H3 —
+      do not launch with another model resident.
+
+  zimage:
+    label: "Z-Image 6B (bf16)"
+    min_comfyui: "0.19.0"
+    weights_gb: 20.7
+    requires_gb: 34
+    files:
+      - {path: "diffusion_models/z_image_bf16.safetensors", gb: 12.3}
+      - {path: "text_encoders/qwen_3_4b.safetensors", gb: 8.04}
+      - {path: "vae/ae.safetensors", gb: 0.33}
+    notes: "Never rendered on this machine; runtime and memory are unmeasured."
