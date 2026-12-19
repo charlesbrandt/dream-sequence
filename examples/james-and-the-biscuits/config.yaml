@@ -1,0 +1,33 @@
+# james — global parameters
+# Every frame inherits these unless it overrides.
+
+origin: original              # from a dream, 2026-12-09
+
+aspect_ratio: "3:2"            # a picture-book spread, landscape
+
+aesthetic:
+  - "pen-and-ink and watercolor illustration from a classic children's picture book"
+  - "loose, slightly wobbly hand-drawn ink outlines, light crosshatching in the shadows"
+  - "transparent watercolor washes on cold-press paper, soft blooms and puddled edges, white paper showing through"
+  - "warm and gentle, quietly funny; simple shapes, not glossy, not 3D, not photographic"
+  - "cramped old New York apartment, books on every surface"
+
+palette:
+  - "#E9B44C"  # James's marmalade-yellow stripes
+  - "#F4E6C8"  # cream fur, flour, biscuit crumb
+  - "#C98B4E"  # golden-brown biscuit tops
+  - "#7A4E35"  # old book spines, worn wood floors
+  - "#3F5A6B"  # dusky city blue through the window
+
+audio:
+  bed: "small-apartment room tone: radiator ticking, distant city traffic, a pigeon on the sill"
+  dynamics: "near-silence when James is alone; a light, bouncy small-ensemble score when guests are over"
+
+seed: 520917
+
+# video test settings (ComfyUI's WAN 2.2 5B template uses cfg 5; the adapter default is 1)
+models:
+  overrides:
+    wan22_ti2v_5b:
+      cfg: 5.0
+      extra_negatives: [static, motionless, camera movement, zoom]

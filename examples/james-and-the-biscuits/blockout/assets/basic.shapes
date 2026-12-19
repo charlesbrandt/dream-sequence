@@ -1,0 +1,11 @@
+# Unit shapes, scaled per instance by the scene. Centred, size 1, unless noted.
+block = box(1,1,1) | bevel(all, 0.03, segs=2) | mat("p0", color=(0.8,0.8,0.8)) | smooth(40)
+slab = box(1,1,1) | mat("p0", color=(0.8,0.8,0.8))
+boards = box(1,1,1) | mat("p3", color=(0.62,0.42,0.26))
+brick = box(1,1,1) | mat("p4", color=(0.66,0.40,0.30))
+ball = sphere(1, segs=32) | mat("p0", color=(0.8,0.8,0.8)) | smooth(80)
+# z from 0 to 1, radius 1 at the base
+rod = cyl(1, 1, segs=20, z0=0) | mat("p0", color=(0.8,0.8,0.8)) | smooth(50)
+limb = cone(1, 0.78, 1, segs=18) | align_z0(0) | mat("p0", color=(0.8,0.8,0.8)) | smooth(60)
+cone4 = cone(1, 0.04, 1, segs=20) | align_z0(0) | mat("p0", color=(0.8,0.8,0.8)) | smooth(60)
+ring = torus(1, 0.09, segs=28) | mat("p0", color=(0.8,0.8,0.8)) | smooth(80)

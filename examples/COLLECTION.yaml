@@ -1,0 +1,9 @@
+# Examples collection: reference projects. From the repo root:
+#   ./status.py --root . --no-comfyui
+
+name: examples
+visibility: open
+
+policy:
+  deliver_external: false
+  subagents: true

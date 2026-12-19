@@ -1,0 +1,6 @@
+title: James and the Biscuits
+phase: storyboard
+status: active
+
+# No gate: nothing here spends GPU hours. The film is built from code
+# (blockout/) and soundtracked by scripts (sound/); see docs/how-it-was-made.md.
