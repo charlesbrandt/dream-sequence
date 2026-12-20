@@ -58,6 +58,17 @@ ComfyUI notes" style wording rather than leaving a dead pointer.
    separate worker if you can. This catches files that only existed in the private
    tree. Anything that was only true on your machine shows up here.
 
+   What the checker missed and the scratch render found: a fallback path to a
+   private Blender install (`Path.home() / "apps/..."`) in three scripts, hard-coded
+   service addresses in a runner, a system font the copy did not have, and a
+   README claim ("under 5 minutes") that was three changes out of date. The checker
+   looks for names and addresses, not for habits. Take the honest time and memory
+   from this run, not from memory. Resolve tools from an environment variable, then
+   `PATH`, and nothing else.
+4. Keep generated files (job files, audio) out and say how to make them in the
+   example's README. Name only what is true of a tool: "open-source" for what is,
+   and "AI tools" for a model whose licence you have not checked.
+
 ## Choose, then say it
 
 - Pick the licence with the owner; fill the copyright line in the appendix and
@@ -81,3 +92,28 @@ ComfyUI notes" style wording rather than leaving a dead pointer.
 - Moving a project between collections is a copy plus a commit on each side;
   `renders/` is gitignored and does not travel, and a gate reads `BROKEN` until
   re-approved. See the README.
+
+## After the push
+
+- **Make the public repo the working copy.** Push the private repo's unpushed
+  commits to its own server, move the whole private repo to a stash beside the
+  workspace (`~/dreams/barn/toolkit-private`) rather than deleting or editing it,
+  then clone the public repo into the old path. Paths, symlinked skills and
+  timers keep working. What stayed private (handoff log, personal data, audits) is
+  in the stash with its history. Check that no public doc points at a file that
+  stayed private (a "see HANDOFF.md" link breaks quietly).
+- Do not keep a second clone of the public repo for convenience; it is the drift
+  you were avoiding.
+- **A README cannot embed a video.** GitHub strips iframes and players. Use a
+  thumbnail image that links to the hosted video. A thumbnail hot-linked from the
+  video site follows the thumbnail you set there, but GitHub caches such images
+  for a while, so a changed thumbnail looks unchanged. Commit a copy of the image
+  to the repo (`docs/images/`) and link to that when you want it to be exact.
+  (An `.mp4` dragged into the web editor does play inline, but only the web editor
+  can do that.)
+- If you re-render the film after the sound was made, and the picture's length is
+  unchanged, `ffmpeg -map 0:v -map 1:a -c copy` puts the earlier mix on it without
+  re-encoding. Check both durations first, and keep the older versions' names.
+- A checker's allowed list is the place for the one deliberate occurrence of your
+  own name or handle (copyright line, repo link); add it there, outside the repo,
+  not as a loosened pattern.
