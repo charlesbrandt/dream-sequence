@@ -1,5 +1,10 @@
 # dream-sequence
 
+[![James and the Biscuits, a 75-second film made with this toolkit. Click to watch on YouTube.](https://img.youtube.com/vi/VHikgNRGPPY/maxresdefault.jpg)](https://www.youtube.com/watch?v=VHikgNRGPPY)
+
+*James and the Biscuits*, a 75-second film built from code with this toolkit
+(click to watch). Its whole project is in `examples/`.
+
 Narrative assets treated like code: every creative decision lives in git as
 plain text, and rendered pictures, video and sound are cache. This repo is the
 toolkit (status, compile, render, gates, motions) plus two agent skills,
