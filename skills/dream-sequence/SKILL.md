@@ -461,3 +461,16 @@ and keep a shot `ORDER` list so a reordered film and its sound stay in step. A l
 `renders/` that plays each candidate against the picture makes the choices quick to review.
 For music in a realtime scene (a track per zone, crossfades, what a browser allows from
 `file://`), see `references/interactive.md` instead; that is not the film pipeline.
+
+**Effects and narration for a Blender-animated sequence (yoga-sutras, 2026-12-20).** Pattern that worked:
+one sound per frame, written from the frame's `motion:` line in `sound/prompts.py` (natural sound only,
+no music or voice, room tone plus one or two events); `jobs.py` writes a ComfyUI job per take (LTX 2.5
+audio-only graph, copied from `james/sound/graphs.py`) and `runner.py` runs them on the APU, queued with
+`apu-q now comfy <label> --max 90 -- <dir>/run.sh` (228 takes, 4 per sound, finished in well under an
+hour, ~7 s each). Takes come out very quiet (peak 0.03-0.05): normalise in the mix, do not read quiet as
+failed. Narration is Maya1 (`translation/voice/`), one wav and json (`audio_s`) per sutra. Take choice
+goes in `sound/picks.json` (default 00, unlistened until the owner picks). The mix lines each effect's
+first strong onset up with its cue time and builds the sequence length from the narration; see
+`references/blockout.md` for the film pipeline and the blender skill for animating through the ink look.
+Do not place a cue at 0 s: the lead-in should show the picture before anything sounds. A frame that asks
+for silence (yoga-sutras 69, the bell) is silence in the mix, not a generated file.
