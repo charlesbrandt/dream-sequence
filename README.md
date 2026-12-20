@@ -1,6 +1,6 @@
 # dream-sequence
 
-[![James and the Biscuits, a 75-second film made with this toolkit. Click to watch on YouTube.](https://img.youtube.com/vi/VHikgNRGPPY/maxresdefault.jpg)](https://www.youtube.com/watch?v=VHikgNRGPPY)
+[![James and the Biscuits, a 75-second film made with this toolkit. Click to watch on YouTube.](docs/images/james-and-the-biscuits.jpg)](https://www.youtube.com/watch?v=VHikgNRGPPY)
 
 *James and the Biscuits*, a 75-second film built from code with this toolkit
 (click to watch). Its whole project is in `examples/`.
