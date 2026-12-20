@@ -1,9 +1,7 @@
 # Design: portal frames — a discontinuous world seen through an opening
 
 **Status:** implemented (P1-P5, 2026-08-19) and run live, end to end, against
-`books/ten-thousand-doors` frame 02. See `docs/HANDOFF.md`'s 2026-08-19 entry
-for what landed where, verification performed, and a bug the live run caught
-and fixed. Short version: the mechanism works as designed — a portal frame's
+`books/ten-thousand-doors` frame 02. The live run caught a bug, since fixed. Short version: the mechanism works as designed — a portal frame's
 base render is checked automatically, a failing check queues a masked repair,
 and the repair visibly changes the masked region every time — but the live
 result matches this doc's own "ground and sky resisted the fix differently"
@@ -176,8 +174,7 @@ palette}`, each its own sub-rectangle inside the outer `mask` (the outer
 changed). The whole check fails if any one region does. `portalcheck.check()`
 returns one `RegionResult` per region (a flat `palette:` block still checks,
 internally, as a single unnamed region — same function, same code path, no
-special case). See `docs/HANDOFF.md`'s 2026-08-20 entry for the live-run
-result: the split works exactly as designed (sky and ground now report
+special case). The live run's result: the split works exactly as designed (sky and ground now report
 genuinely different dominant colors and fail independently), but on
 `ten-thousand-doors` frame 02 neither region has yet passed on its own
 either — both still land on near-side/interior colors, which is new evidence

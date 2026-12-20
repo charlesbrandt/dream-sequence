@@ -28,8 +28,7 @@ job. It only reads.
 Deep reference lives in the repo, not here:
 `~/dreams/toolkit/README.md` (tools),
 `~/dreams/toolkit/schemas/README.md` (the state files and gate semantics),
-`~/dreams/toolkit/docs/HANDOFF.md` (what last landed and what is unfinished), and
-`~/dreams/toolkit/docs/design/` (planned work, not yet built).
+and `~/dreams/toolkit/docs/design/` (design notes: planned and built work).
 
 | Reference | Read before |
 |---|---|
