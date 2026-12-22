@@ -210,7 +210,7 @@ def satisfied(manifest_path: Path, project: Path) -> dict[tuple, dict]:
 
     A manifest row is a claim, not proof. ``renders/`` is gitignored cache, so a
     row committed from one machine says nothing about this one --
-    ``already-floating`` logs 101 render rows and has one actual PNG. Treating a
+    one project logged 101 render rows and had one actual PNG. Treating a
     row as done would then skip a frame that does not exist here, which is a
     worse failure than redoing it. So the file is stat'd, and only a row backed
     by bytes counts.

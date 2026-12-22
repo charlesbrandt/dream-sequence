@@ -47,7 +47,7 @@ shared collection concept these two projects both need.
 
 ## The problem
 
-`already-floating/cast/sleeper.md` describes a person: build, wardrobe, hair,
+`my-project/cast/sleeper.md` describes a person: build, wardrobe, hair,
 posture, what they must not drift into, and a paragraph on who they are and what
 they are for. It is a good file. It is also a second, worse implementation of
 something folk already does properly.
@@ -59,7 +59,7 @@ across collections) and places (a **Locus**: a person-shaped file plus
 invariant is that nothing is authoritative in two places.
 
 Meanwhile dreams has **no concept of location at all**. Every frame of
-`already-floating` re-describes the same beach in prose, which is why the frames
+`my-project` re-describes the same beach in prose, which is why the frames
 drift against each other and why editing the setting means editing twelve files.
 
 So: do not build a cast system. Borrow folk's, and add only the part folk has no
@@ -280,7 +280,7 @@ existing "only a human edits Bedrock" rule still holds for it.
    `_load_cast`/`_load_folk_figure` handle `person:` refs, `_load_locus_desc`
    handles `locus:` refs and bare names, both verified in code
    2026-08-12.
-5. Migrate `already-floating`: `sleeper` → **stays local cast** (archetypal,
+5. Migrate `my-project`: `sleeper` → **stays local cast** (archetypal,
    single-project; see decisions), and lift the beach out of twelve prose bodies
    into `locus:the-long-beach`. Recompile, diff, and read the diff carefully —
    this **will** change every compiled prompt, so do it as its own commit with
@@ -290,7 +290,7 @@ existing "only a human edits Bedrock" rule still holds for it.
    Local-cast figures may be freely created; only folk entities are
    reference-only.~~ **Done 2026-08-12.**
 7. Create `open/folk/`, register it as `dreams-open`, and move
-   `locus:the-long-beach` into it — it is referenced by `already-floating`, an
+   `locus:the-long-beach` into it — it is referenced by `my-project`, an
    `open` project, and belongs in `open`'s own folk collection per the
    amendment above, not wherever it happened to be created first. Re-register
    the collection that currently owns it under its own matching name too, so

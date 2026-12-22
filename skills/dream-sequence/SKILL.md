@@ -91,7 +91,7 @@ correction, 2026-12-13); an agent's delegated gate still names the agent in
 A project lives at `<collection>/<project>/`:
 
 ```
-already-floating/
+my-project/
 ├── state.yaml             # phase, status, gate — human-authored only
 ├── README.md              # the concept
 ├── config.yaml             # globals every frame inherits
@@ -319,7 +319,7 @@ loop back freely. Never skip to rendering before the text is locked.
    machine that ran `render.py`. A row is a claim that a render happened, not a
    promise that this machine has it. Anything reading the manifest has to check
    for the file and name the host that is missing it. (Measured 2026-09-20:
-   `open/already-floating`'s 101 rows had 0 files on one host, 1 on another,
+   one project's 101 rows had 0 files on one host, 1 on another,
    and 100 on a third — in a pre-migration tree at that.) When moving a project
    between layouts, move `renders/` too; `git` will not, and nothing will warn
    you, because the manifest looks complete everywhere.
@@ -465,9 +465,9 @@ For music in a realtime scene (a track per zone, crossfades, what a browser allo
 **Effects and narration for a Blender-animated sequence (yoga-sutras, 2026-12-20).** Pattern that worked:
 one sound per frame, written from the frame's `motion:` line in `sound/prompts.py` (natural sound only,
 no music or voice, room tone plus one or two events); `jobs.py` writes a ComfyUI job per take (LTX 2.5
-audio-only graph, copied from `james/sound/graphs.py`) and `runner.py` runs them on the APU, queued with
-`apu-q now comfy <label> --max 90 -- <dir>/run.sh` (228 takes, 4 per sound, finished in well under an
-hour, ~7 s each). Takes come out very quiet (peak 0.03-0.05): normalise in the mix, do not read quiet as
+audio-only graph, copied from `james/sound/graphs.py`) and `runner.py` runs them on the render host,
+through its job queue if it has one (228 takes, 4 per sound, finished in well under an hour, ~7 s
+each). Takes come out very quiet (peak 0.03-0.05): normalise in the mix, do not read quiet as
 failed. Narration is Maya1 (`translation/voice/`), one wav and json (`audio_s`) per sutra. Take choice
 goes in `sound/picks.json` (default 00, unlistened until the owner picks). The mix lines each effect's
 first strong onset up with its cue time and builds the sequence length from the narration; see

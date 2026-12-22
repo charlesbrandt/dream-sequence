@@ -6,12 +6,12 @@ frame text or the adapter is wrong. Commit the result: future you wants the
 literal string that was sent, not to re-derive it from a compiler that has since
 changed.
 
-    ./compile.py already-floating                      # every frame, flux1dev
-    ./compile.py already-floating --model hidream --model flux1krea
-    ./compile.py already-floating --frame 03           # one frame
-    ./compile.py already-floating --model minimax_h3 \\
+    ./compile.py my-project                      # every frame, flux1dev
+    ./compile.py my-project --model hidream --model flux1krea
+    ./compile.py my-project --frame 03           # one frame
+    ./compile.py my-project --model minimax_h3 \\
         --first-frame renders/03-knee-deep/first.png --length 124
-    ./compile.py already-floating --check              # recompile and diff, write nothing
+    ./compile.py my-project --check              # recompile and diff, write nothing
 
 ``--check`` is the one to run before approving a gate: it proves the committed
 prompts still match the text they claim to come from.

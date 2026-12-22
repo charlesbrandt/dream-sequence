@@ -40,7 +40,7 @@ is not a collection and is skipped entirely.
 ## `state.yaml` — one per project, human-authored only
 
 ```yaml
-title: Already Floating
+title: My Project
 phase: draft                  # draft | storyboard | test | final | shipped
 status: active                # active | paused | abandoned | done
 

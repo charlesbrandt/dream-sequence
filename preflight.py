@@ -4,7 +4,7 @@
 A long H3 render costs hours and has taken this machine down. Every check here
 exists because something went wrong without it:
 
-    ./preflight.py already-floating --phase final --model minimax_h3
+    ./preflight.py my-project --phase final --model minimax_h3
 
 Checks, in order of what they protect:
 

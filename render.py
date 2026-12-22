@@ -6,10 +6,10 @@ workflow, so what runs is what was reviewed and gated. The only thing it changes
 is uploading keyframe images ComfyUI has not seen, which cannot be done ahead of
 time.
 
-    ./render.py already-floating --phase test --model flux1dev --frame 03
-    ./render.py already-floating --phase test --model flux1dev        # every frame
-    ./render.py already-floating --phase test --model flux1dev --dry-run
-    ./render.py already-floating --reconcile     # close out jobs a crash abandoned
+    ./render.py my-project --phase test --model flux1dev --frame 03
+    ./render.py my-project --phase test --model flux1dev        # every frame
+    ./render.py my-project --phase test --model flux1dev --dry-run
+    ./render.py my-project --reconcile     # close out jobs a crash abandoned
 
 Every run appends to ``<collection>/jobs.jsonl`` the moment a job is queued, so a
 crash mid-render leaves a trace instead of nothing. Preflight runs first and
@@ -268,8 +268,8 @@ def main(argv: list[str] | None = None) -> int:
     # Loaded even when no frame in this run turns out to be a portal frame --
     # cheap (one YAML read, no folk subprocess) and needed to know which ones
     # are, right after each base render completes below.
-    config = frames.load_config(proj.path)
-    folk_collection = folkref.folk_collection_for(proj.collection, config)
+    project_config = frames.load_config(proj.path)
+    folk_collection = folkref.folk_collection_for(proj.collection, project_config)
     if args.force:
         todo, skipped = [(plan, None) for plan in plans], []
     else:
@@ -344,10 +344,10 @@ def main(argv: list[str] | None = None) -> int:
             names = ", ".join(f.name for f in outcome.files)
             print(f"    complete in {_dur(outcome.duration_s)} → {names}")
             if plan.kind == "image":
-                portal = frames.load_portal(proj.path, plan.slug, config)
+                portal = frames.load_portal(proj.path, plan.slug, project_config)
                 if portal:
                     outcome = portalrepair.run(
-                        outcome, portal, config, adapters.get(plan.model),
+                        outcome, portal, project_config, adapters.get(plan.model),
                         proj.path, proj.name, folk_collection,
                         coll.jobs_path, manifest_path, url=args.comfyui)
                     if outcome.status == "needs-review":

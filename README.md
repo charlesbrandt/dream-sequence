@@ -50,8 +50,8 @@ repo per idea.
 1. Create the bare repo on the git server: `git init --bare -b main <path-to-your-git-server>/dreams-<name>.git`.
 2. Locally: `mkdir ~/dreams/<name>`, `git init -b main`, copy `.gitignore` and
    `.gitattributes` from an existing collection (the `*.jsonl merge=union` line
-   is not optional), write `COLLECTION.yaml`, commit as `Anima`, add the
-   remote, push.
+   is not optional), write `COLLECTION.yaml`, commit, add the remote,
+   push.
 3. Clone it on the render host under `~/dreams/`. `sync.py` picks it up on its
    next run with no further setup. Check with `sync.py --dry-run`.
 
@@ -139,14 +139,18 @@ a search reads both. No reference material is stored. Adding a card:
 
 ## Before a long job
 
+The commands in this section and the next two use the bundled example. Drop
+`--root .` and name your own project to run them on your workspace.
+
 ```bash
-./preflight.py already-floating --phase final --model minimax_h3
+./preflight.py james-and-the-biscuits --root . --phase final --model minimax_h3
 ```
 
-Exits non-zero and refuses when anything is wrong:
+It exits non-zero and refuses when anything is wrong. For a project that is
+ready apart from its gate:
 
 ```
-preflight: open/already-floating → final (MiniMax H3 (fl2va, fp8_scaled))
+preflight: open/my-project → final (MiniMax H3 (fl2va, fp8_scaled))
 
   FAIL  gate          not gated — nothing approves final
   PASS  working tree  clean and pushed
@@ -158,10 +162,10 @@ preflight: open/already-floating → final (MiniMax H3 (fl2va, fp8_scaled))
 REFUSED — 1 check(s) failed.
 ```
 
-Every check is there because something went wrong without it. The memory check
-exists because H3 took the whole machine down with a kernel OOM on 2026-08-08 —
-its weights alone are 78 GB on a 132 GB box. The model-file check verifies bytes
-on disk over ssh, because a half-downloaded file still appears in `/object_info`.
+The memory check matters because a large model that does not fit can take the
+whole machine down, not only the job. The model-file check verifies bytes on
+disk (over ssh, when `ssh_host` is set), because a half-downloaded file still
+appears in `/object_info`.
 
 Requirements live in [`model_profiles.yaml`](model_profiles.yaml). The
 `requires_gb` figures are estimates; raise one after an OOM rather than
@@ -173,10 +177,10 @@ rediscovering the same OOM.
 — one file per frame per engine, and the literal bytes that get submitted later:
 
 ```bash
-./compile.py already-floating                        # every frame, flux1dev
-./compile.py already-floating --model hidream --model flux1krea
-./compile.py already-floating --frame 03             # one frame
-./compile.py already-floating --check                # recompile and diff, write nothing
+./compile.py james-and-the-biscuits --root .                  # every frame, flux1dev
+./compile.py james-and-the-biscuits --root . --model hidream --model flux1krea
+./compile.py james-and-the-biscuits --root . --frame 03       # one frame
+./compile.py james-and-the-biscuits --root . --check          # recompile and diff, write nothing
 ```
 
 Compiled prompts are creative output, not machine metadata: the sync timer will
@@ -186,7 +190,8 @@ commit.
 
 `--check` is the one to run before approving a gate. It proves the committed
 prompts still match the text they claim to come from, and exits non-zero when
-they don't.
+they don't. The example ships without compiled prompts, so there it reports them
+all as missing until you compile.
 
 Which models exist, and what each one refuses, lives in
 [`dreamkit/adapters/`](dreamkit/adapters/). An adapter knows one engine's node
@@ -199,9 +204,9 @@ channel split — and nothing about markdown, ComfyUI's API, or the ledgers.
 rebuild the workflow, so what runs is what was reviewed and gated:
 
 ```bash
-./render.py already-floating --phase test --model flux1dev --frame 03
-./render.py already-floating --phase test --model flux1dev --dry-run
-./render.py already-floating --reconcile     # close out jobs a crash abandoned
+./render.py james-and-the-biscuits --root . --phase test --model flux1dev --frame 03
+./render.py james-and-the-biscuits --root . --phase test --model flux1dev --dry-run
+./render.py james-and-the-biscuits --root . --reconcile   # close out jobs a crash abandoned
 ```
 
 Preflight runs first and refuses on any failure. `--no-preflight` overrides it
@@ -209,9 +214,9 @@ and writes `"preflight": "overridden"` into the ledger row, because an override
 nobody can see later is worse than no override.
 
 **A job is recorded before it can go wrong.** The `queued` row is appended the
-moment ComfyUI returns a prompt_id — not when the render finishes — so the
-crash that took the render host down mid-render on 2026-08-08 would now leave a
-`running` job on disk instead of nothing at all. Which means:
+moment ComfyUI returns a prompt_id — not when the render finishes — so a crash
+mid-render leaves a `running` job on disk instead of nothing at all. Which
+means:
 
 - stopping the watcher (Ctrl-C, `--timeout`) does **not** stop the render; the
   job stays `running` in the ledger and says why it was left there;
@@ -233,7 +238,7 @@ runs on a timer on the render host:
 It commits ledgers and generated manifests only. Creative text is reported and
 left alone, so nobody finds their frame edits committed under a robot's message.
 Failures are recorded to `.sync-status` in the collection and surfaced by
-`status.py`, because the previous script failed silently for three months.
+`status.py`, so a broken sync does not go unnoticed.
 
 Install the timer on the render host:
 

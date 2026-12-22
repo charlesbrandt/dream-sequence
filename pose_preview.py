@@ -14,8 +14,8 @@ web" render that resulted was the first visible sign of that, one full
 render later -- this script exists so that sign shows up before the render,
 not after.
 
-    ./pose_preview.py already-floating --frame 03
-    ./pose_preview.py already-floating --image poses/reclined-side.png --estimator dwpose
+    ./pose_preview.py my-project --frame 03
+    ./pose_preview.py my-project --image poses/reclined-side.png --estimator dwpose
 
 With ``--frame``, the ``pose:`` block (image/type/estimator/resolution) is
 read straight from the matching frame, the same way compile.py would. With
