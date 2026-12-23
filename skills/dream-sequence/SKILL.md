@@ -474,3 +474,11 @@ first strong onset up with its cue time and builds the sequence length from the 
 `references/blockout.md` for the film pipeline and the blender skill for animating through the ink look.
 Do not place a cue at 0 s: the lead-in should show the picture before anything sounds. A frame that asks
 for silence (yoga-sutras 69, the bell) is silence in the mix, not a generated file.
+
+**Joining many scene films into one** (yoga-sutras `sound/join.py`, 2026-12-22: 84 clips, 42 minutes, about
+2.5 minutes to run). Take the order from the storyboard, not the file names (inserted scenes are numbered at
+the end), and stop if a scene has no film. Re-encode each clip to one size, rate and pixel format with **PCM**
+audio padded or cut to the picture's length, concat-demux those, and encode audio to AAC once; this keeps
+sound from drifting across the joins. Fit odd shapes (a wide diptych) with scale-and-pad. Before calling it
+done, compare the narrated lines across scenes: two scenes may speak the same line, which is invisible
+clip by clip and obvious in the joined film. Report it; cutting it is the owner's call.
