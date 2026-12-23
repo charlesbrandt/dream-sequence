@@ -24,7 +24,6 @@ def linear(c):
 def shade(mat, rgb, alpha=1.0, glow=False):
     """The same colour in solid view (diffuse_color) and in rendered view (nodes)."""
     mat.diffuse_color = (*rgb, alpha)
-    mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (*rgb, 1)
     bsdf.inputs["Roughness"].default_value = 0.9
@@ -204,7 +203,6 @@ for k in range(len(lit[0]["lamps"])):
     animated(lamp.data, "energy", [30 * f["lamps"][k][2] for f in lit])
 
 scene.world = scene.world or bpy.data.worlds.new("world")
-scene.world.use_nodes = True
 back = scene.world.node_tree.nodes["Background"]
 ambient = [(*linear(f["amb"]), 1) for f in lit]
 back.inputs["Color"].default_value = ambient[0]

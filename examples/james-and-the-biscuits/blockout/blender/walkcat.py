@@ -4,13 +4,12 @@ Blender builds and animates him (rig_james.py, knead.py); this loads the baked f
 building them first if the rig or gait code is newer.
 """
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 import numpy as np
 
-from lib import BUILD, T, cat_head
+from lib import BUILD, T, blender, cat_head
 
 HERE = Path(__file__).resolve().parent
 FPS = 24
@@ -32,8 +31,7 @@ def bake(rig):
     frames = baked(rig) / "frames.npz"
     if frames.exists() and all(s.stat().st_mtime < frames.stat().st_mtime for s in sources):
         return
-    exe = os.environ.get("BLENDER") or shutil.which("blender") or "blender"
-    subprocess.run([exe, "--background", "--factory-startup", "--python-exit-code", "1",
+    subprocess.run([blender(), "--background", "--factory-startup", "--python-exit-code", "1",
                     "--python", sources[0], "--", baked(rig)], check=True, stdout=subprocess.DEVNULL)
 
 

@@ -1,0 +1,4 @@
+# PyYAML: the toolkit. numpy and Pillow: the example's blockout film and sound mix.
+PyYAML
+numpy
+Pillow

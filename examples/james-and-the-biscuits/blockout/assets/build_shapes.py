@@ -349,7 +349,6 @@ def build(src: Path, out: Path):
         key = (pattern, color)
         if key not in materials:
             m = bpy.data.materials.new(f"{pattern}__{len(materials)}")
-            m.use_nodes = True
             m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = \
                 (*[_srgb_to_linear(c) for c in color], 1.0)
             materials[key] = m

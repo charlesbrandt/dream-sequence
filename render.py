@@ -292,12 +292,13 @@ def main(argv: list[str] | None = None) -> int:
               "Use --force to render them again.")
         return 0
 
-    if args.dry_run:
-        print("dry run — nothing submitted.")
-        return 0
-
     clear = run_preflight(coll, proj, args.phase, args.model, args)
     print()
+    if args.dry_run:
+        print("dry run — nothing submitted."
+              + ("" if clear else " A real run would be refused."))
+        return 0
+
     if not clear:
         if not args.no_preflight:
             print("REFUSED — preflight failed. Fix it, or pass --no-preflight "

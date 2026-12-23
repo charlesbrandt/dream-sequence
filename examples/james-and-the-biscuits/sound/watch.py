@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 
 import graphs
-from cues import ORIGINAL
+from cues import ORDER, ORIGINAL
 from mix import FILM
 
 API = os.environ.get("DREAMS_COMFYUI_URL", "http://127.0.0.1:8188")
@@ -43,8 +43,8 @@ def upload(path):
 def main():
     jobs, start = [], ORIGINAL["00"]
     with tempfile.TemporaryDirectory() as tmp:
-        for shot, prompt in HEARD.items():
-            secs = ORIGINAL[shot]
+        for shot in ORDER[1:]:  # as they play; ORDER[0] is the title card
+            secs, prompt = ORIGINAL[shot], HEARD[shot]
             frames = int(secs * 24 - 1) // 8 * 8 + 1
             part = Path(tmp) / f"james-sound-shot{shot}.mp4"
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-i", FILM, "-frames:v", str(frames),

@@ -19,9 +19,10 @@ for shot in cues.ORDER:
         mix.put(out, x, t, 1.0)
     t += d
 wav = mix.R / "mixes/watch.wav"
+wav.parent.mkdir(parents=True, exist_ok=True)
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(mix.RATE), "-ac", "2", "-i", "-",
                 "-c:a", "pcm_s24le", wav], input=out.tobytes(), check=True)
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mix.reordered_film(), "-i", wav, "-map", "0:v", "-map", "1:a",
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mix.FILM, "-i", wav, "-map", "0:v", "-map", "1:a",
                 "-c:v", "copy", "-af", "loudnorm=I=-17:TP=-1.5:LRA=14", "-c:a", "aac", "-b:a", "192k",
                 "-t", f"{t:.3f}", mix.R / "mixes/model-audio-only.mp4"], check=True)
 wav.unlink()

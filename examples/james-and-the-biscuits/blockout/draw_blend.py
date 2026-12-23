@@ -10,16 +10,14 @@
 
 The .blend files come from export_blend.py. The overlap check is not run on them.
 """
-import os
 import argparse
-import shutil
 import subprocess
 from pathlib import Path
 
 import numpy as np
 
-from lib import BUILD, HERE, Assets
-from render import BAND, BINARY, OUT, captions, encode_shot, join, scene_text, title_card
+from lib import BUILD, HERE, Assets, blender
+from render import BAND, BINARY, OUT, captions, encode_shot, join, need_renderer, scene_text, title_card
 from shots import SHOTS, prepare
 
 
@@ -27,8 +25,7 @@ def dump(blend):
     """Writes the .blend as the renderer's mesh and scene files. Returns their folder."""
     work = BUILD / "from-blend" / blend.stem
     work.mkdir(parents=True, exist_ok=True)
-    exe = os.environ.get("BLENDER") or shutil.which("blender") or "blender"
-    subprocess.run([exe, "--background", "--factory-startup", blend, "--python-exit-code", "1",
+    subprocess.run([blender(), "--background", "--factory-startup", blend, "--python-exit-code", "1",
                     "--python", HERE / "blender/dump_ink.py", "--", work], check=True, stdout=subprocess.DEVNULL)
     return work
 
@@ -73,6 +70,7 @@ def main():
                     help="measure the difference from shots.py's staging instead of writing a film")
     ap.add_argument("--name", default="james-blockout.from-blend", help="file name of the joined film")
     args = ap.parse_args()
+    need_renderer()
     if args.all == bool(args.blend):
         ap.error("give .blend files, or --all")
     if args.all:

@@ -3,6 +3,7 @@ import functools
 import json
 import os
 import re
+import shutil
 import sys
 from contextlib import contextmanager
 import struct
@@ -14,8 +15,17 @@ import numpy as np
 
 HERE = Path(__file__).parent
 BUILD = HERE / "build"
-BLENDER = os.environ.get("BLENDER", "blender")
 SHAPE_BUILDER = HERE / "assets/build_shapes.py"
+
+
+def blender():
+    """The Blender to run: $BLENDER, else `blender` on PATH."""
+    name = os.environ.get("BLENDER") or "blender"
+    found = shutil.which(name)
+    if not found:
+        raise SystemExit(f"Blender not found ({name}). Install Blender 5.3 from blender.org, "
+                         "then put it on PATH or set $BLENDER.")
+    return found
 
 
 # ---------------------------------------------------------------- matrices
@@ -129,7 +139,7 @@ class Assets:
                  if build or not (BUILD / f"{src.stem}.glb").exists()
                  or (BUILD / f"{src.stem}.glb").stat().st_mtime < max(src.stat().st_mtime, SHAPE_BUILDER.stat().st_mtime)]
         if stale:
-            run = subprocess.run([BLENDER, "--background", "--factory-startup", "--python-exit-code", "1",
+            run = subprocess.run([blender(), "--background", "--factory-startup", "--python-exit-code", "1",
                                   "--python", str(SHAPE_BUILDER), "--", str(BUILD), *map(str, stale)],
                                  capture_output=True, text=True)
             if run.returncode:

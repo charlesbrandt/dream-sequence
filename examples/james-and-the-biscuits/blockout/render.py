@@ -31,6 +31,11 @@ FONT = next(p for p in ("/usr/share/fonts/truetype/ebgaramond/EBGaramond-Regular
             if __import__("os").path.exists(p))
 
 
+def need_renderer():
+    if not BINARY.exists():
+        raise SystemExit("renderer not built. In blockout/: cargo build --release --manifest-path render/Cargo.toml")
+
+
 def captions():
     text = (HERE.parent / "book/captions.md").read_text()
     out = {}
@@ -161,6 +166,8 @@ def main():
 
     w, h = args.width, args.width * 2 // 3
     band = round(BAND * w / 1152 / 2) * 2
+    if not args.check:
+        need_renderer()
     OUT.mkdir(parents=True, exist_ok=True)
     shots = [s for s in SHOTS if not args.shot or s[0].startswith(args.shot)]
     if not shots:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Maya1 narrators, run on the render host inside a throwaway container (see maya.sh).
 
-Uses the helpers of ~/tts-eval/maya1_gen.py. Writes /work/maya1/<voice>-<line>-s<seed>.wav.
+Uses maya1_tokens.py. Writes /work/maya1/<voice>-<line>-s<seed>.wav.
 """
 import json
 import re
@@ -13,8 +13,7 @@ import torch
 from snac import SNAC
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-sys.path.insert(0, "/tts")
-import maya1_gen as m  # noqa: E402
+import maya1_tokens as m
 
 VOICES = {
     "bedtime": "Female voice in her 50s with a British accent. Warm low pitch, gentle bedtime storyteller, unhurried, a smile in the voice.",

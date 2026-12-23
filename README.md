@@ -204,10 +204,15 @@ channel split — and nothing about markdown, ComfyUI's API, or the ledgers.
 rebuild the workflow, so what runs is what was reviewed and gated:
 
 ```bash
+./compile.py james-and-the-biscuits --root . --model flux1dev
+./render.py james-and-the-biscuits --root . --phase test --model flux1dev --dry-run   # what would queue, and preflight
 ./render.py james-and-the-biscuits --root . --phase test --model flux1dev --frame 03
-./render.py james-and-the-biscuits --root . --phase test --model flux1dev --dry-run
 ./render.py james-and-the-biscuits --root . --reconcile   # close out jobs a crash abandoned
 ```
+
+As shipped, the third command is refused: the example has no gate, and
+`examples/` is not a git repo of its own. To render it, copy the project into a
+collection, commit and push it, and write its gate.
 
 Preflight runs first and refuses on any failure. `--no-preflight` overrides it
 and writes `"preflight": "overridden"` into the ledger row, because an override
@@ -308,7 +313,13 @@ dreamkit/
     └── minimax.py    # minimax_h3
 ```
 
-Requires Python 3.10+ and PyYAML.
+### Requirements
+
+The toolkit needs Python 3.10+ and PyYAML. The example's film also needs numpy,
+Pillow ([`requirements.txt`](requirements.txt)), ffmpeg, Cargo and Blender 5.3
+(the portable build from blender.org; put `blender` on `PATH` or set
+`$BLENDER`). Developed and tested on Linux. Generating the sounds needs a
+ComfyUI server and more; see the example's README.
 
 ### Adding a model
 

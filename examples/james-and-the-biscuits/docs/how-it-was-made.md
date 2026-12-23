@@ -51,5 +51,5 @@ the picture and sound files are cache and are not in git.
 
 ## Rebuild it
 
-Needs Python with numpy and Pillow, Cargo, ffmpeg and Blender. See
+Needs Python with numpy and Pillow, Cargo, ffmpeg and Blender 5.3. See
 `blockout/README.md`.

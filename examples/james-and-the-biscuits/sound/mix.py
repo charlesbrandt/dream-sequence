@@ -20,7 +20,7 @@ import cues
 
 HERE = Path(__file__).resolve().parent
 R = HERE.parent / "renders/sound"
-FILM = HERE.parent / "renders/blockout/james-blockout-v8.mp4"
+FILM = HERE.parent / "renders/blockout/james-blockout.mp4"
 FALLBACK = {"paw_soft": "paw_steps", "laugh_soft": "giggle", "chuckle": "giggle"}  # until the new takes are ranked
 RATE = 48000
 
@@ -192,9 +192,11 @@ def voice_take(who, line):
     if who in ("bedtime", "neighbour") or any(re.fullmatch(rf"{who}-{line}-s\d+", k) for k in maya):
         checks = maya  # the friends' lines come from Maya1 now: VoiceStudio had no room to load
         folder = R / "maya1"
-    else:
+    elif (R / "voice/takes.json").exists():
         checks = json.loads((R / "voice/takes.json").read_text())
         folder = R / "voice"
+    else:
+        raise KeyError(f"no list of takes for {who}-{line} (maya_check.py or narrate.py writes one)")
     rows = [(k, v) for k, v in checks.items() if re.fullmatch(rf"{who}-{line}-s\d+", k)]
     if not rows:
         raise KeyError(f"no take of {who}-{line}")
@@ -291,24 +293,6 @@ def cue_music(name, model):
     return max(takes, key=lambda p: scores.get(p.name, 0))
 
 
-def reordered_film():
-    """v8 with the quiet shot before the doors, cut from the film itself at the shot boundaries."""
-    out = R / "video/v8-doors-after-quiet.mp4"
-    if out.exists():
-        return out
-    out.parent.mkdir(parents=True, exist_ok=True)
-    starts, t = {}, 0.0
-    for shot, d in cues.ORIGINAL.items():
-        starts[shot] = (t, d)
-        t += d
-    parts = [f"[0:v]trim={starts[s][0]}:{starts[s][0] + starts[s][1]},setpts=PTS-STARTPTS[v{i}]" for i, s in enumerate(cues.ORDER)]
-    chain = "".join(f"[v{i}]" for i in range(len(cues.ORDER)))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(FILM), "-filter_complex",
-                    ";".join(parts) + f";{chain}concat=n={len(cues.ORDER)}:v=1[v]", "-map", "[v]",
-                    "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", str(out)], check=True)
-    return out
-
-
 def mix(name, version, film=None, tag=""):
     secs = lengths(version)
     starts, t = {}, 0.0
@@ -342,7 +326,13 @@ def mix(name, version, film=None, tag=""):
             if c["kind"] == "voice" and (mute or c["who"] not in version.get("voices", {c["who"]})):
                 continue
             if c["kind"] == "voice":
-                x = trim(load(voice_take(c["who"], c["line"])))
+                try:
+                    x = trim(load(voice_take(c["who"], c["line"])))
+                except KeyError as e:
+                    if narr:
+                        raise
+                    print(f"  warning: {name}: {e}; left out")  # a mix with no narrator can do without
+                    continue
                 # a friend never talks over the narrator: wait for the line to end, keeping the order
                 if shot in spoken and spoken[shot][0] - 0.2 <= starts[shot] + c["t"] <= spoken[shot][1]:
                     c = dict(c, t=max(spoken[shot][1] + 0.15 - starts[shot], pushed + 0.4))
@@ -389,7 +379,7 @@ def mix(name, version, film=None, tag=""):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
                     "-c:a", "pcm_s24le", wav], input=master.tobytes(), check=True)
 
-    video = R / f"video/{version.get('film', name)}.mp4" if version.get("long") else (film or reordered_film())
+    video = R / f"video/{version.get('film', name)}.mp4" if version.get("long") else (film or FILM)
     name += tag
     target = "loudnorm=I=-17:TP=-1.5:LRA=14"
     first = subprocess.run(["ffmpeg", "-hide_banner", "-i", wav, "-af", target + ":print_format=json", "-f", "null", "-"],
@@ -421,6 +411,9 @@ def main():
             continue  # the stretched films are rendered by readaloud.py, not taken from a given film
         if version.get("long") and not (R / f"video/{version.get('film', name)}.mp4").exists():
             print(f"{name}: skipped, render its film first (readaloud.py)")
+            continue
+        if not version.get("long") and not (film or FILM).exists():
+            print(f"{name}: skipped, render the film first (blockout/render.py)")
             continue
         try:
             mix(name, version, film, tag)

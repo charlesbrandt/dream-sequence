@@ -11,10 +11,8 @@ build/<rig>/james.blend; his head, which the rig does not model, follows the bak
 head motion. Running this again overwrites the .blend files (Blender keeps one
 backup of each as .blend1).
 """
-import os
 import argparse
 import json
-import shutil
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -22,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 import shots
-from lib import BUILD, HERE, T, Assets, Stage, cat_head
+from lib import BUILD, HERE, T, Assets, Stage, blender, cat_head
 
 FPS, WIDTH = 24, 1152
 
@@ -130,8 +128,7 @@ def export(slug, secs, fn):
 
     out = HERE.parent / f"renders/blockout/{slug}{shots.variant(slug)}.blend"
     out.parent.mkdir(parents=True, exist_ok=True)
-    exe = os.environ.get("BLENDER") or shutil.which("blender") or "blender"
-    subprocess.run([exe, "--background", "--factory-startup", "--python-exit-code", "1",
+    subprocess.run([blender(), "--background", "--factory-startup", "--python-exit-code", "1",
                     "--python", HERE / "blender/import_shot.py", "--", work, BUILD / shots.RIGGED.get(shot, "walk") / "james.blend", out], check=True)
 
 

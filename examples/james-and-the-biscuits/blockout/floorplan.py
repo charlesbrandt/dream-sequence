@@ -129,5 +129,6 @@ view = View(image, 0)
 plan(view)
 view.d.text((W / 2, 34), "James's flat", font=font(28, True), fill=INK, anchor="mm")
 out = Path(__file__).resolve().parent.parent / "renders" / "blockout" / "floorplan.png"
+out.parent.mkdir(parents=True, exist_ok=True)
 image.save(out)
 print(out)

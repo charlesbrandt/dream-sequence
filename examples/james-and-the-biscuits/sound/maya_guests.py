@@ -3,7 +3,6 @@
 
 Writes /work/maya1/<who>-<hello|goodnight>-s<seed>.wav beside the narrators.
 """
-import sys
 from pathlib import Path
 
 import soundfile as sf
@@ -11,8 +10,7 @@ import torch
 from snac import SNAC
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-sys.path.insert(0, "/tts")
-import maya1_gen as m  # noqa: E402
+import maya1_tokens as m
 
 GUESTS = {
     "amara": "Female voice in her 20s with an American accent. Warm, friendly, bright, a natural everyday greeting.",

@@ -92,3 +92,15 @@ prompt, `python3 sound/jobs.py jobs.json` turns them into a job file for
 `runner.py` (which queues them on a ComfyUI server, `DREAMS_COMFYUI_URL`), and
 `mix.py` lays the chosen takes against the picture. Generated audio and job files
 are not kept in the repo.
+
+`mix.py` needs numpy and ffmpeg, and the film from `blockout/render.py`. Making
+the sounds needs much more, and the scripts record how it was done on one AMD
+machine rather than a portable setup: ComfyUI with the LTX 2.5, ACE-Step and
+MiniMax Music models; for the Maya1 voices and the CLAP ranking, Docker with a
+ROCm image (`$SOUND_IMAGE`) holding torch, transformers, librosa and soundfile,
+and a Hugging Face cache (`$HF_HOME`) already holding the models; for the other
+narrators, a TTS and a speech-recognition server (`narrate.py`). After making
+Maya1 takes, run `maya_check.py`: it has the speech-recognition server
+(`$JAMES_ASR_URL`) transcribe them into `maya1/takes.json`, which `mix.py`
+needs to choose takes. The `*.sh`
+files expect to sit in one folder with the Python files and `lines.json`.
