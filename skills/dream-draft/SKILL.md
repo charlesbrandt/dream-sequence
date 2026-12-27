@@ -219,6 +219,10 @@ Both are **reference-only**. Use a folk ref exactly as it is given to you in
 the project; do not invent a new slug, and do not go looking for a file to
 edit when one doesn't exist locally — that absence is the point, not a gap.
 
+A project's refs resolve against one folk collection, or several when
+`config.yaml`'s `folk_collection:` is a list (`[birds, characters]`). A slug that
+names different entities in two of them is refused.
+
 ### The template
 
 ```markdown
@@ -329,6 +333,14 @@ model, 2026-12-26), so treat as likely rather than proven:
   person in card-patterned clothes; a calf-headed turtle became a turtle.
 - **"Three inches high" and "grown so large" did not hold.** State size against
   a named object in the same picture.
+- **A style named after a tradition brings its furniture.** "Traditional ink
+  wash painting" came with fake calligraphy and seals on several frames, on an
+  engine with no negative prompt. The likely cause is the wording: name the
+  medium and surface ("ink wash on handmade paper") if you do not want them.
+- **Several of the same kind of thing come out identical, and a long list of
+  different kinds collapses to one.** A gathering of many birds was mostly
+  ducks; listening birds were copies of each other. Name few, and give each a
+  place and a visible difference.
 
 ### `cast_overrides` — a posture change for one frame
 

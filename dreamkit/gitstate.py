@@ -85,7 +85,9 @@ def read(repo: Path) -> GitState:
         if len(parts) == 2:
             st.behind, st.ahead = int(parts[0]), int(parts[1])
 
-    for line in _git(repo, "status", "--porcelain").splitlines():
+    # Every untracked file, not just its directory: a first render leaves an
+    # untracked renders/ folder that holds only machine-written files.
+    for line in _git(repo, "status", "--porcelain", "--untracked-files=all").splitlines():
         rel = line[3:].strip()
         if " -> " in rel:  # rename
             rel = rel.split(" -> ", 1)[1]

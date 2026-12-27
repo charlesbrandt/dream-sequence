@@ -205,6 +205,14 @@ absent, behavior is unchanged. Landed in `compile.py` and threaded through
 `dreamkit/frames.py`/`folkref.py`'s existing `folk_collection` parameter —
 no new plumbing, since the parameter was already caller-supplied.
 
+**Extended 2026-12-26: `folk_collection:` also takes a list.** The first need
+was a story whose birds live in one folk collection and whose other figures may
+live in another. Each ref is looked up in every listed collection
+(`dreamkit/folkref.py`). One hit is used. The same entity linked into two is
+used with the lower of the two delegations. Two different entities under one
+slug, or a collection that fails for any reason other than not having the ref,
+stops the compile: the order of the list never decides who is rendered.
+
 ## Who may mint an entity
 
 **Decided 2026-08-11.** The question is not "may an agent create a person file"

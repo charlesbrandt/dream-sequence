@@ -30,6 +30,24 @@ def load(path: Path) -> dict:
     return data
 
 
+def scalar_text(path: Path, *keys: str) -> str | None:
+    """The scalar at *keys* exactly as written, before YAML types it.
+
+    YAML reads an unquoted ``0423163`` as an octal number, which destroys a
+    commit id. None when the path does not lead to a scalar.
+    """
+    if yaml is None:
+        raise RuntimeError(_HINT)
+    node = yaml.compose(path.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)
+    for key in keys:
+        if not isinstance(node, yaml.MappingNode):
+            return None
+        node = next((v for k, v in node.value if k.value == key), None)
+    if not isinstance(node, yaml.ScalarNode) or node.tag == "tag:yaml.org,2002:null":
+        return None
+    return node.value
+
+
 def dump(path: Path, data: dict) -> None:
     if yaml is None:
         raise RuntimeError(_HINT)

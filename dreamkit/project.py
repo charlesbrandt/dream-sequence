@@ -189,6 +189,10 @@ def load(path: Path, collection: str, repo: Path, git: gitstate.GitState) -> Pro
     if gate_raw and not isinstance(gate_raw, dict):
         proj.errors.append("gate: expected a mapping")
         gate_raw = {}
+    if gate_raw.get("approved_commit") not in (None, ""):
+        written = yamlio.scalar_text(state_file, "gate", "approved_commit")
+        if written:
+            gate_raw = {**gate_raw, "approved_commit": written}
     proj.gate = _resolve_gate(gate_raw, repo, subdir, git)
     proj.delegation_raw = raw.get("delegation")
 
