@@ -293,6 +293,19 @@ defaults to design around, not one-off flukes.
 - **Say what size things are relative to each other.** A cat beside people
   came out the size of a person in one engine. Put scale into the cast file's
   `build`: "about the size of a loaf of bread, much smaller than any person."
+- **Comparisons shrink better than they enlarge.** "No taller than a teacup",
+  with flowers as wide as the figure, gave a clearly tiny child. "The bed is no
+  longer than her shoe" did not give a giant one. (One model, Flux Krea, 2026-12.)
+- **Hybrid creatures swap parts.** Two invented animals described together in
+  one paragraph traded features (the beak moved to the other one). In another
+  frame, one description block per creature kept each head where it belonged.
+  Give each its own `cast:` entry and list its visible parts.
+- **A body that is an object becomes a prop.** "A torso that is a large flat
+  playing card" rendered as a person holding a card, on the same model.
+- **Extra people in a crowd.** A second child and a teenage-looking heroine went
+  away when a crowded frame kept one `figure:` clause and described the others
+  once, in the prose. This pulls against the hybrid rule above, so keep
+  separate clauses for the figures whose anatomy matters.
 - **Put a pane between things that must not share a space.** A pigeon "on the
   ledge" appeared inside with the cat. Write "outside, on the far side of the
   closed glass."
