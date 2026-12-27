@@ -210,6 +210,10 @@ rebuild the workflow, so what runs is what was reviewed and gated:
 ./render.py james-and-the-biscuits --root . --reconcile   # close out jobs a crash abandoned
 ```
 
+Every run that is not a dry run rewrites `renders/index.html`: each frame's text
+beside every take of it, newest first. `./render.py <project> --index` rebuilds
+only the page, for example after copying `renders/` from the render host.
+
 As shipped, the third command is refused: the example has no gate, and
 `examples/` is not a git repo of its own. To render it, copy the project into a
 collection, commit and push it, and write its gate.

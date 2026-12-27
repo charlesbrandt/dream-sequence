@@ -316,6 +316,20 @@ defaults to design around, not one-off flukes.
   give the total ("exactly five grown adults"). Placing people left to right
   also stops features moving between them, such as two white beards.
 
+Seen on the first round of a well-known-story adaptation (twelve stills, one
+model, 2026-12-26), so treat as likely rather than proven:
+
+- **A famous story overrides the description.** A character known for a
+  particular hat got that hat although the cast text said otherwise. Keeping
+  names out of the prompt is not enough; check such figures first.
+- **Several `figure:` clauses bleed into each other.** With three to five cast
+  members, wings moved from a creature to a child, and figures were doubled or
+  merged.
+- **Unfamiliar bodies turn into familiar ones.** A playing-card person became a
+  person in card-patterned clothes; a calf-headed turtle became a turtle.
+- **"Three inches high" and "grown so large" did not hold.** State size against
+  a named object in the same picture.
+
 ### `cast_overrides` — a posture change for one frame
 
 ```yaml

@@ -210,6 +210,11 @@ take a project name, not a path.
 
 ## Revising after the first renders
 
+**Start from `renders/index.html`.** `render.py` rewrites it after every run
+(`--index` rebuilds it alone): frame text beside every take, newest first, so a
+round can be compared with the one before at the same seed. Record each round's
+faults in the project's `docs/`, dated, with the model, before changing the text.
+
 Looking at real pictures always sends the text back for edits. The loop, as
 it worked on a picture book:
 

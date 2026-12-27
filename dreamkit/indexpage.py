@@ -1,0 +1,96 @@
+"""``renders/index.html``: every frame of a project beside every take of it.
+
+Rebuilt from the manifest after each render run, so there is always one page to
+look at. It lives under the gitignored ``renders/`` with relative paths, so
+copying that folder to another host carries a working page with it.
+"""
+
+from __future__ import annotations
+
+import html
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote
+
+from . import frames, jobs
+
+NAME = "index.html"
+
+_STYLE = """
+body{font:15px/1.45 system-ui,sans-serif;margin:2rem auto;max-width:1400px;padding:0 1rem;
+     background:#161618;color:#e8e6e3}
+a{color:#9cc4ff}
+h2{margin:2.5rem 0 .3rem;font-size:1.1rem}
+.scene{max-width:75ch;color:#b9b6b0;margin:.2rem 0 .8rem}
+.takes{display:flex;flex-wrap:wrap;gap:1rem}
+figure{margin:0;width:420px;max-width:100%}
+img,video{width:100%;border-radius:4px;display:block}
+figcaption{font-size:.8rem;color:#98958f;margin-top:.25rem}
+.none{padding:2rem;border:1px dashed #555;border-radius:4px;color:#98958f}
+"""
+
+
+def _when(ts: str) -> str:
+    try:
+        return datetime.fromisoformat(ts).astimezone().strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return str(ts or "")
+
+
+def _take(project: Path, row: dict) -> str:
+    rel = str(row.get("path") or "")
+    caption = " · ".join(str(part) for part in (
+        row.get("model"), _when(row.get("ts")), row.get("phase"),
+        f"seed {row.get('seed')}", f"prompt {str(row.get('prompt_sha') or '')[:7]}") if part)
+    if not (project / rel).is_file():
+        media = f'<div class="none">not on this host: {html.escape(rel)}</div>'
+    else:
+        src = html.escape(quote(rel.removeprefix("renders/")))
+        kind = row.get("kind")
+        if kind == "video":
+            media = f'<video src="{src}" controls preload="metadata"></video>'
+        elif kind == "audio":
+            media = f'<audio src="{src}" controls preload="none"></audio>'
+        else:
+            media = f'<a href="{src}"><img src="{src}" loading="lazy" alt=""></a>'
+    return f"<figure>{media}<figcaption>{html.escape(caption)}</figcaption></figure>"
+
+
+def build(project: Path) -> Path:
+    """Write ``renders/index.html`` for *project* and return its path.
+
+    Frames come in file order, takes newest first. A slug that was rendered but
+    no longer has a frame file is still listed, after the others.
+    """
+    renders = project / "renders"
+    takes: dict[str, dict[str, dict]] = {}
+    for row in jobs.read_records(renders / "manifest.jsonl"):
+        if row.get("status") == "complete" and row.get("path") and row.get("slug"):
+            # Keyed by path: the ledger may hold duplicate lines after a merge.
+            takes.setdefault(str(row["slug"]), {})[str(row["path"])] = row
+
+    scenes = {p.stem: frames.parse_md(p)[1] for p in sorted((project / "frames").glob("*.md"))}
+    slugs = list(scenes) + sorted(set(takes) - set(scenes))
+
+    built = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
+    title = html.escape(project.name)
+    out = ["<!doctype html>", '<meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width,initial-scale=1">',
+           f"<title>{title} renders</title>", f"<style>{_STYLE}</style>",
+           f"<h1>{title}</h1>",
+           f"<p>{len(scenes)} frames, {sum(len(t) for t in takes.values())} takes. "
+           f"Built {built}; newest take first.</p>"]
+    for slug in slugs:
+        lines = [ln for ln in scenes.get(slug, "").splitlines() if not ln.startswith("#")]
+        out.append(f'<h2 id="{html.escape(slug)}">{html.escape(slug)}</h2>')
+        out.append(f'<p class="scene">{html.escape(" ".join(lines).strip())}</p>')
+        rows = sorted(takes.get(slug, {}).values(), key=lambda r: str(r.get("ts")), reverse=True)
+        out.append('<div class="takes">'
+                   + ("".join(_take(project, r) for r in rows)
+                      or '<div class="none">not rendered yet</div>')
+                   + "</div>")
+
+    renders.mkdir(parents=True, exist_ok=True)
+    page = renders / NAME
+    page.write_text("\n".join(out) + "\n", encoding="utf-8")
+    return page

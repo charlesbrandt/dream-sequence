@@ -28,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import preflight  # noqa: E402
-from dreamkit import adapters, comfy, folkref, frames, jobs, portalrepair  # noqa: E402
+from dreamkit import adapters, comfy, folkref, frames, indexpage, jobs, portalrepair  # noqa: E402
 from dreamkit import project as project_mod, render as engine  # noqa: E402
 from dreamkit import collections as coll_mod  # noqa: E402
 from dreamkit import config  # noqa: E402
@@ -156,6 +156,10 @@ def do_reconcile(coll, args) -> int:
         return 0
     report_reconcile(settled)
     print(f"\n{len(settled)} job(s) closed out.")
+    for proj in coll.projects:
+        if any(o.plan.slug and (proj.path / "frames" / f"{o.plan.slug}.md").is_file()
+               for o in settled):
+            write_index(proj.path)
     return 0
 
 
@@ -183,6 +187,14 @@ def auto_reconcile(coll, args) -> None:
         print(f"reconciled {len(settled)} abandoned job(s) from an earlier run:")
         report_reconcile(settled)
         print()
+
+
+def write_index(path: Path) -> None:
+    """Refresh ``renders/index.html``. A page that fails to build never fails a run."""
+    try:
+        print(f"index: {indexpage.build(path)}")
+    except Exception as exc:  # noqa: BLE001 -- the renders matter more than the page
+        print(f"  ! index page not written: {exc}", file=sys.stderr)
 
 
 def partition(plans, manifest_path, project):
@@ -214,6 +226,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--heartbeat", type=float, default=300,
                     help="seconds between 'still going' lines (0 to silence)")
     ap.add_argument("--dry-run", action="store_true", help="list what would be submitted")
+    ap.add_argument("--index", action="store_true",
+                    help="only rebuild renders/index.html (every run does this itself)")
     ap.add_argument("--reconcile", action="store_true",
                     help="close out ledger jobs whose watcher never came back")
     ap.add_argument("--no-reconcile", action="store_true",
@@ -237,6 +251,10 @@ def main(argv: list[str] | None = None) -> int:
     except LookupError as exc:
         print(exc, file=sys.stderr)
         return 2
+
+    if args.index:
+        write_index(proj.path)
+        return 0
 
     if args.reconcile:
         return do_reconcile(coll, args)
@@ -290,6 +308,8 @@ def main(argv: list[str] | None = None) -> int:
     if not todo:
         print("nothing to do — every matching frame is already rendered. "
               "Use --force to render them again.")
+        if not args.dry_run:
+            write_index(proj.path)
         return 0
 
     clear = run_preflight(coll, proj, args.phase, args.model, args)
@@ -339,6 +359,7 @@ def main(argv: list[str] | None = None) -> int:
         except KeyboardInterrupt:
             print(f"\n  detached — {outcome.prompt_id[:8]}… is still running and is in "
                   f"{coll.jobs_path.name}. Use --reconcile once it lands.", file=sys.stderr)
+            write_index(proj.path)
             return 130
 
         if outcome.ok:
@@ -370,6 +391,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\n{len(todo) - failures}/{len(todo)} succeeded"
           + (f", {len(skipped)} skipped as already done" if skipped else "")
           + (f"; {len(active)} job(s) still active in the ledger" if active else ""))
+    write_index(proj.path)
     return 1 if failures else 0
 
 
