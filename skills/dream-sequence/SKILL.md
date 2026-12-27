@@ -190,6 +190,24 @@ first and tell them what their rewrite has to keep. For long
 unattended batches, use a job queue or runner on the render host itself, so the
 batch does not depend on a desktop session staying up.
 
+## Adapting a published text
+
+Save the text in the project (`source/`) unmodified, with where it came from and
+a checksum, and check the rights of the edition and of any illustrations
+separately. Write frames from that file, not from memory: record which traits the
+text states and which are design choices, since a well-known story carries many
+that are only from later adaptations.
+
+## Rendering on a host other than the one you wrote on
+
+A project with folk refs needs, on the render host: the pushed project and folk
+collection, a folk new enough to report `delegation`, and that collection
+registered in `~/.config/folk/collections` with an absolute path (`~` is not
+expanded). `FOLK_BIN` selects the folk executable. Symptoms: `person:x not found`
+is the registration or an unpushed person file; a delegated gate refused with
+every entity at `depict: human` on one host only is an old folk there. The tools
+take a project name, not a path.
+
 ## Revising after the first renders
 
 Looking at real pictures always sends the text back for edits. The loop, as

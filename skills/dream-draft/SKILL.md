@@ -166,6 +166,12 @@ repeatability — **inserting a frame in the middle shifts every frame after it*
 so append at the end while drafting and renumber deliberately, in one pass, when
 the order is settled.
 
+**A story that will grow** (a book adaptation, anything that will gain scenes
+between existing ones) should not be numbered 01, 02, 03. Frames sort by file
+name, so use `CC-SSS-slug.md` (chapter, then place within it), start each chapter
+at 500, and pin `seed:` in every frame (for example `CC*1000 + SSS`). Inserting
+250 or 750 then renames nothing and changes no other picture.
+
 ### The fields that actually do something
 
 Everything in this table is read and used. **Anything else you invent in
@@ -420,6 +426,13 @@ if it is given to you, to keep your frame prose consistent with who they are —
 but never propose creating or editing the folk person file itself. If a figure
 needs to change, that is a human decision made in folk, not here.
 
+**That text goes into the image prompt as written.** A description such as "the
+heroine of <famous title>" pulls the picture toward the best-known film or
+illustrations. To test or avoid that, keep titles and famous names out of
+descriptions and frame prose, and describe what the source leaves open (hair,
+clothes) so a model's default does not fill it. Keep a trait you may want to vary
+in the cast or person file only, never in frames.
+
 **What "resolved description" actually contains — this is not the same shape
 as a local cast file.** folk hands back a person's `bio` plus, when written,
 an `Archetype:` line and a `Voice:` line (a Locus: `bio` plus `Genius Loci:`),
@@ -502,7 +515,8 @@ Check every one of these:
 
 - [ ] Every frame's prose reads as a description of something visible.
 - [ ] No frame repeats what `config.yaml` already says.
-- [ ] Frame numbers are sequential with no gaps.
+- [ ] Frame numbers are sequential with no gaps, or, in a chapter-based scheme,
+      every frame pins its own `seed:`.
 - [ ] Every bare (non-`person:`) name in a frame's `cast:` list has a file in
       `cast/`. A `person:<slug>` ref does not — it resolves from folk and has
       no local file, aside from an optional `cast/<slug>.yaml` overlay.
