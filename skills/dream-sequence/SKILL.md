@@ -198,6 +198,14 @@ separately. Write frames from that file, not from memory: record which traits th
 text states and which are design choices, since a well-known story carries many
 that are only from later adaptations.
 
+**Drafting several adaptations at once.** One agent per work, each writing only
+its own project and source folder (and new cast entries), with no git, render or
+queue. One coordinator then checks, commits, gates and queues them one at a time.
+Tell every agent which delegations the project has: without `cast_define: self`
+it must not write local `cast/*.md`. When committing a shared cast collection,
+name each person's folder; a parent folder takes in the other agents' half-written
+files.
+
 ## Rendering on a host other than the one you wrote on
 
 A project with folk refs needs, on the render host: the pushed project and folk
@@ -214,6 +222,12 @@ take a project name, not a path.
 (`--index` rebuilds it alone): frame text beside every take, newest first, so a
 round can be compared with the one before at the same seed. Record each round's
 faults in the project's `docs/`, dated, with the model, before changing the text.
+
+**Pages for the owner to review.** `renders/index.html` shows the project's
+`summary.md` (the README's opening without one) above its frames, and every
+rebuild also refreshes `<workspace>/index.html`: each project of an `open`
+collection that has a render on this host, newest first. Give the owner that one
+page rather than a list of files.
 
 Looking at real pictures always sends the text back for edits. The loop, as
 it worked on a picture book:

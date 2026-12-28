@@ -355,6 +355,21 @@ model, 2026-12-26), so treat as likely rather than proven:
   ducks; listening birds were copies of each other. Name few, and give each a
   place and a visible difference.
 
+Seen across four books on one model (Flux Krea, stills, 2026-12-26), one take
+each:
+
+- **A story's central odd act gets the ordinary version.** A monkey using its own
+  body as the last span of a bridge came out hanging from a pole. Check the
+  pivotal frame first.
+- **Archers described near monkeys came out as monkeys.** State the species of
+  each group ("human archers").
+- **A huge fallen head took the look of a cast member in the frame.** Describe
+  what it is by visible parts that no person there has.
+- **Name the old version of a household object.** A lamp in an ancient hut came
+  out as an electric table lamp; write "small clay oil lamp".
+- **Print processes held as a style better than paint on a surface.** Linocut and
+  two-ink risograph stayed put; "gouache on linen" drifted to oil painting.
+
 ### `cast_overrides` — a posture change for one frame
 
 ```yaml
@@ -601,3 +616,6 @@ This one is the writer's.
 - Where the source does not tie its people to a place or period that fixes how
   they look, give the cast varied looks and state them; a model left to guess
   draws the same ones every time.
+- A folk person's description goes into the prompt whole, so keep plot and
+  meaning out of it for anyone who will be drawn: looks first, story in the
+  project's files.
