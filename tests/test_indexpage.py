@@ -37,6 +37,23 @@ class IndexPageTest(unittest.TestCase):
     def test_no_manifest_yet(self):
         self.assertIn("0 takes", indexpage.build(self.project).read_text())
 
+    def test_lessons_about_and_passages(self):
+        (self.project / "lessons.md").write_text("# Lessons\n\nLead.\n\n- *One* <thing>\n- Two\n")
+        (self.project / "about.md").write_text("## Author\n\nSomeone.\n")
+        (self.project / "source").mkdir()
+        (self.project / "source" / "t.txt").write_text("skip\nfirst <line>\nsecond\nskip too\n")
+        (self.project.parent / "outside.txt").write_text("secret\n")
+        (self.project / "passages.yaml").write_text(
+            "source: source/t.txt\ntale: [2, 3]\nframes:\n  01-a: [[2, 2], [3, 3]]\n"
+            "  02-b: {source: ../outside.txt, lines: [1, 1]}\n")
+        page = indexpage.build(self.project).read_text()
+        self.assertIn("<ul><li><em>One</em> &lt;thing&gt;</li><li>Two</li></ul>", page)
+        self.assertIn("<h3>Author</h3><p>Someone.</p>", page)
+        self.assertIn('<div class="text">first &lt;line&gt;\nsecond</div>', page)
+        self.assertIn("lines 2–2, 3–3", page)
+        self.assertNotIn("skip", page)
+        self.assertNotIn("secret", page)
+
     def test_workspace_lists_open_projects_with_summary(self):
         root = self.project.parent.parent
         collection = self.project.parent
