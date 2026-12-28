@@ -5,6 +5,10 @@ Run before every public release, over the working tree of this repo or of an
 export directory:
 
     ./check_hygiene.py [path ...]        # default: this repo's tracked + untracked files
+    ./check_hygiene.py --commits A..B    # every commit a push would publish
+
+A push publishes history, not just the final files, so ``--commits`` reads each
+commit's message and added lines. Run it from a pre-push hook.
 
 The patterns shipped here are generic: private addresses, home-directory
 paths, real-looking emails, ssh remotes. Anything that names *you* (your name,
@@ -14,6 +18,7 @@ lives in ``~/.config/dreams/hygiene_local.py`` (override with
 
     PATTERNS = [r"\\bjane\\b", r"\\bmybox\\b"]         # matched case-insensitively
     ALLOWED = {("LICENSE", "jane")}                  # (path suffix, text) pairs
+    COMMIT_PATTERNS = [r"\\bprivate shortlist\\b"]      # only for --commits
 
 Every pattern is case-insensitive: slugs and hostnames are lowercase.
 """
@@ -37,14 +42,19 @@ GENERIC = {
 BINARY = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".bvh", ".npz", ".pyc", ".glb", ".blend"}
 
 
-def local_config() -> tuple[list[str], set[tuple[str, str]]]:
+# only for --commits: a message saying a commit was meant to stay local
+COMMIT_ONLY = {"held back": r"\b(?:local only|not pushed|do not push)\b"}
+
+
+def local_config() -> tuple[list[str], set[tuple[str, str]], list[str]]:
     path = Path(os.environ.get("DREAMS_HYGIENE_LOCAL") or Path.home() / ".config/dreams/hygiene_local.py")
     if not path.is_file():
-        return [], set()
+        return [], set(), []
     spec = importlib.util.spec_from_file_location("hygiene_local", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return list(getattr(mod, "PATTERNS", [])), set(getattr(mod, "ALLOWED", set()))
+    return (list(getattr(mod, "PATTERNS", [])), set(getattr(mod, "ALLOWED", set())),
+            list(getattr(mod, "COMMIT_PATTERNS", [])))
 
 
 def files(paths: list[str]) -> list[Path]:
@@ -59,14 +69,43 @@ def files(paths: list[str]) -> list[Path]:
     return [root / f for f in listed if f]
 
 
+def commit_lines(revs: list[str]):
+    """(commit, path, line) for each message line and added line of the commits in ``revs``."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], capture_output=True, text=True, errors="replace", check=True).stdout
+
+    for sha in git("rev-list", "--reverse", *revs).split():
+        for line in git("show", "-s", "--format=%B", sha).splitlines():
+            yield sha[:7], "message", line
+        path = ""
+        for line in git("show", "--format=", "--unified=0", "--no-color", "--no-ext-diff", "--diff-merges=first-parent",
+                        "--src-prefix=a/", "--dst-prefix=b/", sha).splitlines():
+            if line.startswith("+++ "):
+                path = line[6:] if line.startswith("+++ b/") else ""
+            elif line.startswith("+") and path != "check_hygiene.py":
+                yield sha[:7], path, line[1:]
+
+
 def main(argv: list[str]) -> int:
-    local, allowed = local_config()
+    local, allowed, commit_local = local_config()
     if not local:
         print("warning: no local patterns loaded (~/.config/dreams/hygiene_local.py); "
               "personal names will not be caught", file=sys.stderr)
     rules = {name: re.compile(p, re.I) for name, p in GENERIC.items()}
     rules.update({f"local:{i}": re.compile(p, re.I) for i, p in enumerate(local)})
     hits = 0
+    if argv[:1] == ["--commits"]:
+        rules.update({name: re.compile(p, re.I) for name, p in COMMIT_ONLY.items()})
+        rules.update({f"local-commit:{i}": re.compile(p, re.I) for i, p in enumerate(commit_local)})
+        for sha, path, line in commit_lines(argv[1:]):
+            for name, rx in rules.items():
+                for m in rx.finditer(line):
+                    if any(path.endswith(s) and m.group(0).lower() == t.lower() for s, t in allowed):
+                        continue
+                    hits += 1
+                    print(f"{sha} {path}: {name}: {m.group(0)}")
+        print(f"{hits} finding(s)")
+        return 1 if hits else 0
     for f in files(argv):
         if f.suffix.lower() in BINARY or f.resolve() == Path(__file__).resolve():
             continue
