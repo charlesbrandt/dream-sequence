@@ -351,6 +351,24 @@ rebuild also refreshes `<workspace>/index.html`: each project of an `open`
 collection that has a render on this host, newest first. Give the owner that one
 page rather than a list of files.
 
+An adaptation's page also shows, when the files exist, `lessons.md`, `about.md`
+and, under each frame, the source lines named in `passages.yaml`:
+
+```yaml
+source: source/book.txt          # inside the project
+tale: [100, 900]                 # 1-based, inclusive
+frames:
+  010-a-door: [100, 130]         # or several: [[100, 130], [400, 410]]
+```
+
+These files and `summary.md` are not gated, so editing them leaves an approval
+standing. To find the ranges, list the line number and opening words of each
+paragraph within the tale, then print the first and last words of every chosen
+range and read them against the frame. Redo this after adding or renumbering
+frames, or replacing the source file. Scans carry page headers, footnotes and
+recognition errors, and a long range can run past the tale into the editor's
+notes: check where the last one ends.
+
 Looking at real pictures always sends the text back for edits. The loop, as
 it worked on a picture book:
 

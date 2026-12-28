@@ -609,8 +609,11 @@ This one is the writer's.
 ## Summary and look
 
 - Write `summary.md` in the project: one short paragraph telling the story to
-  someone who has not read it, ending included. The render pages show it at the
+  someone who has not read it, ending included. Tell the story, not what the
+  frames show or what the adaptation leaves out. The render pages show it at the
   top (without it they fall back to the README's opening).
+- For an adaptation, also write `lessons.md` and `passages.yaml` (see
+  `dream-sequence`, "Pages for the owner to review").
 - Choose the art style from what the story asks for, and keep it unlike the
   other projects in the collection.
 - Where the source does not tie its people to a place or period that fixes how
