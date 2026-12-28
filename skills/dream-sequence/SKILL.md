@@ -206,6 +206,128 @@ it must not write local `cast/*.md`. When committing a shared cast collection,
 name each person's folder; a parent folder takes in the other agents' half-written
 files.
 
+### Taking a text to a ready-to-queue storyboard (runbook)
+
+For a picture book adapted from a public-domain text, stop at "ready to queue": nothing is submitted until someone
+with the render host queues it. What one project teaches goes in that project's `docs/notes.md`; add here only a
+general trap, as one line of the checklist.
+
+Steps:
+
+1. **Text first.** Save the edition unmodified with its sha256 and a rights note (follow the collection's own intake rules). Read the
+   date the text itself gives; a later printing than the one a list names is common.
+2. **Look.** Pick a medium no other project in the collection uses (compare each `config.yaml` `aesthetic:` block), and not a
+   living tradition's visual idiom. Describe a method ("drypoint and aquatint, one ink on cream paper"), never an artist.
+3. **Figures.** Plan each figure's states before minting: one `## Appearance: <name>` section per checkpoint. Recurring
+   figures are folk people (see the folk checklist). Cast overlays carry rendering hints only; local `cast/*.md` need
+   `cast_define: self`, otherwise put the figure in folk or in the frame prose.
+4. **Frames and seeds.** One frame per step of the text, in order. Pin a seed per frame (config seed plus the frame
+   number). Put every avoidance in positive words; the engine may have no negative input.
+5. **Absent-word scan** on frames, config, folk files and then the compiled text (see the checklist). Fix before compiling.
+6. **Compile, then read every `!` line.** `compile.py <collection>/<project> --model <engine>` (the collection path, not a
+   bare name). `compile.py --check` also reports other engines as "out of date", which is expected. Check the compiled
+   text fields (`clip_l`, `t5xxl`), not the whole JSON: the word "text" is a node key there.
+7. **Commit and push** the text, folk files and prompts before any gate. `preflight.py` refuses an unpushed or dirty tree.
+8. **Gate, if delegated.** Only under `delegation: gate: self`, with `approved_commit` set to the pushed text commit and
+   `delegated: true`. Commit it separately. If a harness blocks that commit, leave the gate out and record the exact
+   YAML in the project's `docs/notes.md`; do not route around the block.
+   Queueing is a separate approval. An owner may give it as a standing instruction for a class of projects (for example,
+   exploratory stills on spare overnight capacity); read the collection's notes, and queue at low priority when so.
+9. **Dry run.** `render.py <project> --dry-run --phase storyboard` lists every frame (it refuses without `--phase`).
+   `preflight.py <project> --phase storyboard --model <engine>` should fail only on the gate and the working-tree line.
+   Read its memory line as a number to check on the render host, not as a pass.
+10. **Record it.** The project's `docs/notes.md` (status, sources, choices, the gate YAML, the queue command and its
+    preconditions), the `ROADMAP.md` line marked "prepared, gate pending", and the render host's list of ready
+    projects, if you keep one.
+
+**Checklist of traps** (de-duplicated from the per-work entries)
+
+Text and rights
+- Gutenberg: read the `Title:`, `Author:` and `Translator:` lines with `curl -r 0-3000`, not the record page. A header
+  with no `Translator:` line is common in a collection; search Gutenberg by the tale's title for a single-tale release
+  that names one. If the named translator is not on Gutenberg, search archive.org by
+  `creator:` or `title:`; a microform or one-book item is not a full text. Otherwise use another pre-1931 translation
+  and record the swap in `sources.md`.
+- An illustrated release can be the wrong text: check the `Illustrator:` line and whether a translator is named before
+  using a modern Gutenberg text as the source.
+- A header that names no printing: "edition not identified" in `sources.md`, with the reason. Do
+  not name an edition from memory.
+- A compilation that quotes several tellings: name the telling followed, and list the variants left out with their
+  line numbers. Their own words are not carried into the adaptation.
+- A selection made from another language's version: read the preface for the base text; record it.
+- A text may name no translator at all (a collection): record "translator not named" in `sources.md`, not a guessed name.
+- Two scans of one year can differ in completeness and publisher: check the publisher, and the contents page before
+  cutting a tale's range. Save the whole scan, and the tale's range in `sources.md`.
+- A set of volumes is several archive.org items: find the volume by searching the saved text for the first line of the
+  poem. A second-language text on facing pages: save all, use only the English in facts.
+- archive.org text downloads redirect: use `curl -sL`, and check the size (a plain curl gave an empty file).
+- Long texts: a word-set comparison with the Gutenberg text settles a printing (a spelling change such as "chuse" shows
+  the difference); OCR noise shows as words not in the scan.
+- US rights: the notice year Y gives public domain from 1 January Y+96; a later renewal notice does not move it.
+
+Look
+- Not a tradition's visual idiom: no woven or printed pattern, no symbols, no regalia. A tradition's craft as the medium
+  (a court craft, or a cloth): plain, one colour, no motifs in any frame; name the craft's
+  closeness to the setting in `docs/notes.md`.
+- A trickster animal is drawn as the animal it is, not as a grinning human. Keep the setting to plain everyday things.
+- A deity or sacred being: draw its visible effect (light, sea, wind), with no face and no body; say so in
+  `characters.md` and `docs/notes.md`.
+- The plates of the edition in hand stay out of the look entirely.
+
+Folk figures
+- `folk lookup "<name>" --json` first.
+- Mint in one script with `sys.path.insert(0, "<folk checkout>")` at its top (`PYTHONPATH` is ignored under `python3 -I`),
+  then `person.create_person_file_as_agent(collection_dir, slug, name, body)`. The body starts at `## Voice`, with no
+  `# Name` heading (folk writes the heading, and a second one doubles it). `## Tags` closes the body.
+- Everything in `## Voice` and `## Appearance` reaches the prompt verbatim. Keep Voice to plain traits; leave out
+  production words ("in later frames") and any word meant absent. The Appearance is the only look the image model gets.
+- Name the clothing of every adult in `## Appearance`; an image model otherwise leaves the body unspecified.
+- Each name in a frame's `cast_checkpoints` needs its own `## Appearance: <name>` section, written at mint. A missing
+  one fails `compile.py` ("no checkpoint 'x' -- available: ..."). Check the names match the headings exactly.
+- A checkpoint's words must fit where the frame puts the figure: "standing on firm ground" is wrong in a frame where
+  the figure sits in a boat. Read each checkpoint against the frame's place before compiling.
+- Mint one slug per call. A loop fails on its second slug after you delete only the first folder (`FileExistsError`).
+- Never hand-edit a minted file: the stamp records a hash of its text, so a hand edit breaks it. To change one, remove
+  its folder there, commit, mint again with the same slug, and commit that with a pathspec.
+- Folk minting commits to the repo that holds the person files. If that push is refused, the render host has no persons (`person:x not
+  found`): record the local commit hash in the project's `docs/`, and list the push as a precondition.
+
+Frames
+- A frame value containing a colon (`camera: two halves: above, below`) breaks the YAML front matter. Rephrase it or quote
+  it. A project title with a colon is quoted in `state.yaml` too, or preflight reads the delegation as `gate human`.
+- A frame body is picture description only. A remark about the picture ("the picture does not say so") is itself an
+  absent word; write what the viewer sees.
+- A walk through places: write one camera sentence and repeat it word for word in every frame of the walk; reuse the
+  first room's sentence for a return. Record the order in `docs/notes.md`.
+- A landscape frame may omit `cast:`; it still compiles.
+
+Absent-word scan
+The image model reads an absent word as content ("no crown" drew a crown; "no time of day" reached the prompt). Scan
+frames, `config.yaml` (`aesthetic:`, `audio:`, `dynamics`), folk Voice and Appearance, and the compiled `clip_l`/`t5xxl`
+text for: no, not, nothing, without, never, none, nor, neither, nobody, empty, bare (bare feet, bare earth), gone,
+missing, absent, only, alone, still (in a time or action line: "hot and still"), under, unless, "does not", "do not",
+"not yet", and the `un-` words (unswept, uncrowned). Rewrite positively ("timeless", "calm", "keep beating", "tied at
+the arms", "vanished"). False positives to clear by hand: "under" in a plain location, "alone" when it states a shape
+("standing alone"), and "unease" (rewrite if it is easy: "worry").
+
+Scenes that are adult, violent or sacred in the source
+- An adult source scene (a bedroom, a sleeping lover): stage it as the lamp and the sleeper's head or wings; name the
+  clothing in folk Appearance; say what was reduced in `docs/notes.md`.
+- A beheading or a violent end: the blow falls below the picture's edge, or the moment before is drawn and the cutting
+  is left out; a neck wound is one thin red thread at most. Say the choice in `docs/notes.md`.
+- Blood is a dye on cloth, or left out. The dead are still figures, or a closed book.
+- A nested tale: stage the outer frame and one nest; list the nests left out in `docs/notes.md`.
+- A struck figure's blow falls outside the picture.
+- A figure that changes across the frames (blind, stripped, cracked): one checkpoint per state, each its own section.
+
+Gate and queue
+- The gate is the owner's decision, or an agent's only under `delegation: gate: self`. Never write it on someone else's behalf.
+- `preflight.py`'s working-tree line counts every uncommitted file in the whole collection; another project's leftover fails
+  every project's preflight. Commit only your own paths with a pathspec (`git commit -- <paths>`). For a hunk inside a file
+  that holds someone else's uncommitted hunk, stage the HEAD version with your edit applied (`git update-index --cacheinfo`),
+  and leave the working copy as it is.
+- `status.py` takes no project name as a positional argument.
+
 ## Rendering on a host other than the one you wrote on
 
 A project with folk refs needs, on the render host: the pushed project and folk
