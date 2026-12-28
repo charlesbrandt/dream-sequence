@@ -7,7 +7,7 @@ aka: [library, mocap, gait, style, drunk, old, proud, depressed, elated, tiptoe,
 direction: [forward, backward, sideways]
 phase: [transition]
 form: mocap
-status: untried
+status: tried
 license: CC-BY-4.0 (credit "The 100STYLE Dataset - Ian Mason")
 where:
   - motion-library/100style
@@ -20,3 +20,6 @@ and include T-poses; usable ranges are in `100STYLE/Frame_Cuts.csv`.
 Licence read from the author's page and the Zenodo record (8127870), 2026-12-15.
 
 Search the clips with `toolkit/motion_library.py <words> --source 100style`.
+
+Tried 2026-12-27: neutral and angry forward walks on MPFB bodies. Start past the
+opening T-pose. The head at zero rotation looks down: raise neck 8 and head 17 degrees.

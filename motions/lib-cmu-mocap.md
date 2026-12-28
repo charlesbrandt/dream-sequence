@@ -24,3 +24,5 @@ by its description.
 
 Tried 2026-12-15: 05_07 on an MPFB body, beside our own capture, with
 a script that maps the bones.
+Tried 2026-12-27: 07_01 walk on a child body. `LowerBack` and `Neck` have no length,
+so a bone map must aim past them.

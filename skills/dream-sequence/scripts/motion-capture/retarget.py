@@ -5,12 +5,14 @@
 Needs the MPFB extension (extensions.blender.org). The captured MHR body is on
 the left; BODIES below are the others. Writes outdir/NNNN.png. Saves no .blend.
 If in.plants.json exists (written by feet.py), feet are pinned again for each
-body over the same frames. Body motion only: fingers are not mapped, and hand
+body over the same frames. Wrists and fingers come from fingers.py. Hand
 contacts are not re-solved for the new proportions.
 """
 import addon_utils, bpy, importlib, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fingers import HandMap
 args = sys.argv[sys.argv.index("--") + 1:]
 src, out = os.path.abspath(args[0]), os.path.abspath(args[1])
 still = int(args[args.index("--still") + 1]) if "--still" in args else None
@@ -39,7 +41,7 @@ MAP = {"pelvis": (1, "spine_01", 34), "spine_01": (34, "spine_02", 35), "spine_0
        "spine_03": (37, "neck_01", 110), "neck_01": (110, "head", 113), "head": (113, None, None)}
 for s_, (cl, ua, la, ha, th, ca, fo) in {"l": (74, 75, 76, 78, 2, 3, 4), "r": (38, 39, 40, 42, 18, 19, 20)}.items():
     MAP |= {f"clavicle_{s_}": (cl, f"upperarm_{s_}", ua), f"upperarm_{s_}": (ua, f"lowerarm_{s_}", la),
-            f"lowerarm_{s_}": (la, f"hand_{s_}", ha), f"hand_{s_}": (ha, None, None),
+            f"lowerarm_{s_}": (la, f"hand_{s_}", ha),
             f"thigh_{s_}": (th, f"calf_{s_}", ca), f"calf_{s_}": (ca, f"foot_{s_}", fo), f"foot_{s_}": (fo, None, None)}
 
 def material(obj, rgb):
@@ -77,7 +79,7 @@ for n, (name, rig, mesh) in enumerate(targets):
     order = [b.name for b in d if b.name in MAP]
     for b in rig.pose.bones:
         b.rotation_mode = "QUATERNION"
-    plan.append((rig, mesh, leg / src_leg, fix, order, 1.6 * (n + 1)))
+    plan.append((rig, mesh, leg / src_leg, fix, order, 1.6 * (n + 1), HandMap(S, rig)))
 
 dg = bpy.context.evaluated_depsgraph_get()
 def lowest(mesh):
@@ -89,7 +91,7 @@ for f in (range(f0, f1 + 1) if still is None else [still]):
     W = S.matrix_world.copy()
     hips = W @ S.pose.bones[B(1)].head
     floor = lowest(smesh)
-    for rig, mesh, k, fix, order, x0 in plan:
+    for rig, mesh, k, fix, order, x0, hands in plan:
         rig.location = (0, 0, 0)
         for tb in order:
             p = rig.pose.bones[tb]
@@ -97,6 +99,7 @@ for f in (range(f0, f1 + 1) if still is None else [still]):
             bpy.context.view_layer.update()
             p.matrix = Matrix.Translation(p.head) @ R.to_4x4()
         bpy.context.view_layer.update()
+        hands.apply(f)
         ph = rig.pose.bones["pelvis"].head
         rig.location = (hips.x * k + x0 - ph.x, hips.y * k - ph.y, 0)
         bpy.context.view_layer.update()
@@ -188,7 +191,6 @@ sc.collection.objects.link(cam); sc.camera = cam
 cam.location = (cx, cy - 8.2, 1.35)
 cam.rotation_euler = (math.radians(87), 0, 0)
 sc.render.engine = "CYCLES"
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _gpu import use_best_device
 use_best_device(sc)
 sc.cycles.samples = 12; sc.cycles.use_denoising = True

@@ -162,6 +162,38 @@ From retargeting BVH files (2026-12-15, worked example `sidebyside.py` in that f
   character to the camera afterwards. The other order twisted the hips 171 degrees.
 - **A rest pose is not necessarily a neutral pose.** CMU's head looks down at zero
   rotation; its neck and head are calibrated from the file's added T-pose.
-- **Do not aim a bone at a child with zero offset** (CMU's `Neck` from `Spine1`).
+- **Do not aim a bone at a child with zero offset** (CMU's `Neck` from `Spine1`, and
+  `LowerBack` from `Hips`). A map that did so folded the body over (91 degrees of hip
+  error) on the first CMU walk.
+- **100STYLE's head at zero rotation is not level either**, and each clip opens on a
+  T-pose (start a few seconds in, or use `Frame_Cuts.csv`). Its T-pose head reads
+  35-50 degrees down, too uneven to calibrate from. Raising neck 8 and head 17 degrees,
+  one constant for the library's one skeleton, puts the neutral walk at 7 degrees below
+  level; the angry walk stays at 27, which is the performance (2026-12-27).
 - **Print facing error against the source, and look at a face crop.** Both bugs
   above were in renders that looked roughly fine as small stills.
+
+## Costumed people from MPFB (2026-12-27)
+
+- **Hair, eyes, skins, shoes are a separate CC0 pack**, `makehuman_system_assets_cc0.zip`
+  from `https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/`
+  (281 MB). The add-on alone has none. Unpack into what
+  `LocationService.get_user_data()` returns, on Blender 5.3
+  `<config>/extensions/.user/blender_org/mpfb/data/`, not `<config>/mpfb/`.
+- `HumanService.add_mhclo_asset(file, mesh, asset_type=..., subdiv_levels=0)` fits an
+  asset and weights it to a rig added first. It also puts a mask on the body hiding
+  the covered skin: **removing that mask lets feet show through shoes.** `shoes03`
+  includes a sock; delete its vertices above the ankle if the character has stockings.
+- Recolour hair by using only the texture's light and dark, times a colour. `bob01`
+  and `bob02` hang over one eye.
+- The height slider is not in metres: bisect it, measuring the evaluated mesh.
+- The pack's clothes are modern. **Period clothes can be generated from each body:**
+  copy the faces of a region and push them out (weights come with them), relax the rim
+  so hems are even, and remove covered skin only 3 vertex rings inside the edge, or
+  gaps open at neck and wrists. A skirt is a loft whose radius in each direction is how
+  far hips and thighs reach, weighted pelvis to thighs. A sash hides the waist join.
+- **Controls that leave capture alone:** non-deforming IK target, pole and gaze bones
+  with constraint influence 0 until wanted; a `DAMPED_TRACK` on the head's forward
+  axis is the look-at.
+- Look at front, back and face close-ups of **every** character after each change.
+  Faults found that way: missing shoes on two of six, hair over eyes, ragged necklines.

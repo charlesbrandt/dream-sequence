@@ -110,7 +110,12 @@ recipe: your ComfyUI notes):
 ## Not done yet
 
 - Hand contacts are not re-solved for a new body's proportions.
-- Fingers are captured but not mapped onto the MPFB rig.
+- Wrists and fingers map onto MPFB `game_engine` (`fingers.py`, used by `retarget.py`;
+  2026-12-28). Segment directions match the source joint turns. A `--hands` capture also
+  moves finger joints (segments 16-105% of rest length on the first clip), which a
+  fixed-length rig drops: about 1 degree mean, 33 worst. Thumb-to-fingertip contacts
+  open up (about 1-3.5 cm on that clip) and are not re-solved. `sidebyside.py` still
+  leaves fingers alone.
 - No other capture model has been benchmarked against this clip.
 - More than one person, a moving camera, stairs or jumps: untried. `floor.py` will
   pull a jump back to the ground.
