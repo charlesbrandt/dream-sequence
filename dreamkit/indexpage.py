@@ -20,6 +20,7 @@ SUMMARY = "summary.md"
 LESSONS = "lessons.md"
 ABOUT = "about.md"
 PASSAGES = "passages.yaml"
+OUTLINE = "outline.md"
 
 _STYLE = """
 body{font:15px/1.45 system-ui,sans-serif;margin:2rem auto;max-width:1400px;padding:0 1rem;
@@ -43,6 +44,22 @@ section.prose,details.section{margin:2rem 0}
 details.section>summary{font-size:1.1rem}
 .text{white-space:pre-wrap;font:16px/1.55 Georgia,serif;border-left:2px solid #444;
       padding-left:1rem;margin:.6rem 0;color:#d6d3cd}
+.outline{max-width:900px}
+.outline details{max-width:none;margin:0}
+.outline .part{border-top:1px solid #333;padding:.7rem 0}
+.outline .scene-beat{margin:.3rem 0 .3rem 1.4rem}
+.outline summary{color:#e8e6e3}
+.outline .gist{display:block;margin-left:1.1rem;color:#b9b6b0;max-width:75ch}
+.outline .body{margin:.4rem 0 1rem 1.1rem}
+.outline .body p{max-width:70ch}
+.outline figure{width:360px}
+.outline .original summary{color:#9cc4ff}
+.pics{float:right;display:flex;gap:4px;margin-left:1rem}
+.pics img{width:96px}
+.scene-beat::after{content:"";display:block;clear:both}
+.who{border-bottom:1px dotted #8a8780;cursor:help}
+#who-tip{position:fixed;z-index:1;max-width:min(34ch,calc(100vw - 2rem));background:#2a2a2e;border:1px solid #555;
+         border-radius:6px;padding:.5rem .7rem;font-size:.9rem;box-shadow:0 4px 14px #0008}
 .none{padding:2rem;border:1px dashed #555;border-radius:4px;color:#98958f}
 """
 
@@ -119,7 +136,7 @@ def _section(project: Path, name: str, heading: str) -> str:
     path = project / name
     if not path.is_file():
         return ""
-    text = path.read_text(encoding="utf-8")
+    text = re.sub(r"\s*<!--.*?-->", "", path.read_text(encoding="utf-8"), flags=re.S)
     if text.startswith("# "):  # the page supplies its own heading
         text = text.partition("\n")[2]
     return (f'<details class="section prose" open><summary>{heading}</summary>'
@@ -179,6 +196,148 @@ class Passages:
         where = html.escape(f"{source}, lines {', '.join(cited)}")
         return (f"<details><summary>{label}</summary>{''.join(parts)}"
                 f"<figcaption>{where}, as saved; scanned texts carry recognition errors</figcaption></details>")
+
+
+def _outline(text: str) -> tuple[str, str, list[dict]]:
+    """``outline.md``: an intro, the source path, and parts (``##``) holding scenes (``###``).
+
+    Under a heading the first paragraph is the gist and the rest the retelling;
+    ``lines: 10-20`` and ``frames: slug, slug`` tie a scene to the source and frames.
+    """
+    intro: list[str] = []
+    source = ""
+    parts: list[dict] = []
+    node: dict | None = None
+    for block in re.split(r"\n\s*\n", text):
+        block = block.strip()
+        if block.startswith("### ") and parts:
+            node = {"title": block[4:], "paras": [], "lines": [], "frames": []}
+            parts[-1]["scenes"].append(node)
+        elif block.startswith("## "):
+            node = {"title": block[3:], "paras": [], "scenes": []}
+            parts.append(node)
+        elif block.startswith("source:"):
+            source = block.partition(":")[2].strip()
+        elif node is not None and re.match(r"(lines|frames):", block):
+            for line in block.split("\n"):
+                key, _, value = line.partition(":")
+                values = [v.strip() for v in value.split(",") if v.strip()]
+                if key == "lines":
+                    node["lines"] = [[int(n) for n in re.findall(r"\d+", v)][:2] for v in values]
+                elif key == "frames":
+                    node["frames"] = values
+        elif block and not block.startswith("# "):
+            (intro if node is None else node["paras"]).append(" ".join(block.split()))
+    return " ".join(intro), source, parts
+
+
+# One floating box for every name: hover, keyboard focus or tap. A tap on a name
+# inside a <summary> must not also open or close the scene.
+_WHO_SCRIPT = """<div id="who-tip" role="tooltip" hidden></div>
+<script>
+(()=>{const tip=document.getElementById('who-tip');let at=null;
+const hide=()=>{tip.hidden=true;at=null};
+const show=el=>{at=el;tip.textContent=el.dataset.who;tip.hidden=false;
+ const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+ tip.style.left=Math.max(8,Math.min(r.left,document.documentElement.clientWidth-w-8))+'px';
+ tip.style.top=(r.bottom+h+8>innerHeight?r.top-h-6:r.bottom+6)+'px'};
+document.querySelectorAll('.who').forEach(el=>{
+ el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(el)});
+ el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});
+ el.addEventListener('focus',()=>show(el));el.addEventListener('blur',hide)});
+document.addEventListener('click',e=>{const el=e.target.closest('.who');
+ if(el){e.preventDefault();show(el)}else hide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+addEventListener('scroll',()=>{if(at)hide()},{passive:true})})();
+</script>"""
+
+
+class Glossary:
+    """The "Who's who" list of ``about.md``, for marking names in the outline.
+
+    Each bullet's bold names are matched as written (case matters, a leading
+    "The" is optional); ``<!-- also: a, b -->`` on the bullet adds other wordings.
+    """
+
+    def __init__(self, project: Path):
+        self.terms: dict[str, str] = {}
+        path = project / ABOUT
+        if not path.is_file():
+            return
+        section = re.search(r"^## Who's who\n(.*?)(?=^## |\Z)",
+                            path.read_text(encoding="utf-8"), flags=re.M | re.S)
+        for line in (section.group(1).split("\n") if section else []):
+            if not line.startswith("- "):
+                continue
+            also = [a.strip() for found in re.findall(r"<!--\s*also:(.*?)-->", line)
+                    for a in found.split(",")]
+            entry = re.sub(r"<!--.*?-->|\*", "", line[2:]).strip()
+            for name in re.findall(r"\*\*(.+?)\*\*", line) + also:
+                for term in (name, re.sub(r"^[Tt]he ", "", name)):
+                    if term:
+                        self.terms.setdefault(html.escape(term), entry)
+        longest = sorted(self.terms, key=len, reverse=True)
+        self.pattern = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, longest)))
+
+    def mark(self, markup: str) -> str:
+        """Wrap the first mention of each character in one run of text."""
+        if not self.terms:
+            return markup
+        seen: set[str] = set()
+
+        def wrap(match: re.Match) -> str:
+            entry = self.terms[match.group()]
+            if entry in seen:
+                return match.group()
+            seen.add(entry)
+            return (f'<span class="who" tabindex="0" data-who="{html.escape(entry)}">'
+                    f"{match.group()}</span>")
+
+        # Odd pieces are tags, which are left alone.
+        return "".join(piece if i % 2 else self.pattern.sub(wrap, piece)
+                       for i, piece in enumerate(re.split(r"(<[^>]+>)", markup)))
+
+
+def _outline_html(project: Path, passages: Passages, takes: dict) -> str:
+    """The story as parts and scenes that open one level at a time, or nothing."""
+    path = project / OUTLINE
+    if not path.is_file():
+        return ""
+    intro, source, parts = _outline(path.read_text(encoding="utf-8"))
+    who = Glossary(project)
+    out = ['<section class="outline"><h2>The story</h2>', f'<p class="scene">{_inline(intro)}</p>']
+    for part in parts:
+        gist = who.mark(_inline(part["paras"][0])) if part["paras"] else ""
+        out.append(f'<details class="part"><summary><strong>{_inline(part["title"])}</strong>'
+                   f'<span class="gist">{gist}</span></summary>')
+        for scene in part["scenes"]:
+            gist = who.mark(_inline(scene["paras"][0])) if scene["paras"] else ""
+            newest = []
+            for slug in scene["frames"]:
+                rows = [r for r in takes.get(slug, {}).values()
+                        if r.get("kind") not in ("video", "audio")
+                        and (project / str(r.get("path"))).is_file()]
+                if rows:
+                    newest.append(max(rows, key=lambda r: str(r.get("ts"))))
+            thumbs = "".join(
+                f'<img src="{html.escape(quote(str(r["path"]).removeprefix("renders/")))}" '
+                'loading="lazy" alt="">' for r in newest)
+            body = "".join(f"<p>{who.mark(_inline(p))}</p>" for p in scene["paras"][1:])
+            body += '<div class="takes">' + "".join(_take(project, r) for r in newest) + "</div>"
+            if newest:
+                body += "<p>All takes: " + ", ".join(
+                    f'<a href="#{html.escape(str(r["slug"]))}">{html.escape(str(r["slug"]))}</a>'
+                    for r in newest) + "</p>"
+            original = passages.html({"source": source, "lines": scene["lines"]}, "Original text")
+            body += original.replace("<details>", '<details class="original">', 1)
+            out.append(f'<details class="scene-beat"><summary><span class="pics">{thumbs}</span>'
+                       f'{_inline(scene["title"])}<span class="gist">{gist}</span></summary>'
+                       f'<div class="body">{body}</div></details>')
+        out.append("</details>")
+    out.append("</section>")
+    if who.terms:
+        out.append(_WHO_SCRIPT)
+    return "".join(out)
 
 
 def build_workspace(root: Path) -> Path:
@@ -250,6 +409,7 @@ def build(project: Path) -> Path:
     by_frame = passages.data.get("frames") or {}
     built = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
     title = html.escape(project.name)
+    outline = _outline_html(project, passages, takes)
     out = ["<!doctype html>", '<meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
            f"<title>{title} renders</title>", f"<style>{_STYLE}</style>",
@@ -257,7 +417,8 @@ def build(project: Path) -> Path:
            f"<h1>{title}</h1>", _summary_html(project),
            _section(project, LESSONS, "Lessons and takeaways"),
            _section(project, ABOUT, "About the book").replace(" open>", ">"),
-           passages.html(passages.data.get("tale"), "Read the whole story"),
+           outline or passages.html(passages.data.get("tale"), "Read the whole story"),
+           "<h2>All frames and takes</h2>" if outline else "",
            f"<p>{len(scenes)} frames, {sum(len(t) for t in takes.values())} takes. "
            f"Built {built}; newest take first.</p>"]
     for slug in slugs:
@@ -269,7 +430,8 @@ def build(project: Path) -> Path:
                    + ("".join(_take(project, r) for r in rows)
                       or '<div class="none">not rendered yet</div>')
                    + "</div>")
-        out.append(passages.html(by_frame.get(slug), "Read this part of the story"))
+        if not outline:  # the outline carries the text
+            out.append(passages.html(by_frame.get(slug), "Read this part of the story"))
 
     renders.mkdir(parents=True, exist_ok=True)
     page = renders / NAME

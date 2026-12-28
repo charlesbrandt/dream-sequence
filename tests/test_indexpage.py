@@ -54,6 +54,32 @@ class IndexPageTest(unittest.TestCase):
         self.assertNotIn("skip", page)
         self.assertNotIn("secret", page)
 
+    def test_outline_replaces_whole_text_and_per_frame_passages(self):
+        (self.project / "source").mkdir()
+        (self.project / "source" / "t.txt").write_text("skip\nfirst\nsecond\n")
+        (self.project / "passages.yaml").write_text(
+            "source: source/t.txt\ntale: [2, 3]\nframes:\n  01-a: [2, 2]\n")
+        (self.project / "outline.md").write_text(
+            "# T\n\nsource: source/t.txt\n\n## Part\n\nPart gist.\n\n### Scene <one>\n\n"
+            "Scene gist.\n\nlines: 3-3\nframes: 01-a\n\nThe retelling.\n")
+        page = indexpage.build(self.project).read_text()
+        self.assertIn('<span class="gist">Part gist.</span>', page)
+        self.assertIn("Scene &lt;one&gt;", page)
+        self.assertIn("<p>The retelling.</p>", page)
+        self.assertIn('<div class="text">second</div>', page)
+        self.assertNotIn("Read the whole story", page)
+        self.assertNotIn("Read this part", page)
+
+    def test_outline_names_carry_the_whos_who_entry(self):
+        (self.project / "about.md").write_text(
+            "## Who's who\n\n- **The reed**, a \"helper\". <!-- also: Reeds -->\n\n## Other\n\n- **Gist**\n")
+        (self.project / "outline.md").write_text(
+            "## Part\n\nGist: the reed, the reed, breed.\n\n### S\n\nReeds speak.\n")
+        page = indexpage.build(self.project).read_text()
+        self.assertEqual(page.count('class="who"'), 2)
+        self.assertIn('data-who="The reed, a &quot;helper&quot;.">reed</span>, the reed, breed', page)
+        self.assertNotIn("also:", page)
+
     def test_workspace_lists_open_projects_with_summary(self):
         root = self.project.parent.parent
         collection = self.project.parent
