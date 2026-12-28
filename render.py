@@ -190,9 +190,10 @@ def auto_reconcile(coll, args) -> None:
 
 
 def write_index(path: Path) -> None:
-    """Refresh ``renders/index.html``. A page that fails to build never fails a run."""
+    """Refresh the project page and the all-projects page. A failure never fails a run."""
     try:
         print(f"index: {indexpage.build(path)}")
+        print(f"index: {indexpage.build_workspace(path.parent.parent)}")
     except Exception as exc:  # noqa: BLE001 -- the renders matter more than the page
         print(f"  ! index page not written: {exc}", file=sys.stderr)
 

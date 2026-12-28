@@ -10,7 +10,7 @@ class IndexPageTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.project = Path(tmp.name) / "story"
+        self.project = Path(tmp.name) / "collection" / "story"
         (self.project / "frames").mkdir(parents=True)
         (self.project / "renders" / "01-a").mkdir(parents=True)
         (self.project / "frames" / "01-a.md").write_text("---\nseed: 1\n---\n\n# 01\n\nA <red> door.\n")
@@ -36,6 +36,18 @@ class IndexPageTest(unittest.TestCase):
 
     def test_no_manifest_yet(self):
         self.assertIn("0 takes", indexpage.build(self.project).read_text())
+
+    def test_workspace_lists_open_projects_with_summary(self):
+        root = self.project.parent.parent
+        collection = self.project.parent
+        (collection / "COLLECTION.yaml").write_text("visibility: open\n")
+        (self.project / "summary.md").write_text("A door <opens>.\n")
+        (self.project / "renders" / "01-a" / "a.png").write_bytes(b"x")
+        self._rows(self._row("a.png", "2026-01-01T00:00:00+00:00"))
+        self.assertIn("A door &lt;opens&gt;.", indexpage.build(self.project).read_text())
+        self.assertIn("story/renders/index.html", indexpage.build_workspace(root).read_text())
+        (collection / "COLLECTION.yaml").write_text("visibility: private\n")
+        self.assertNotIn("story", indexpage.build_workspace(root).read_text())
 
 
 if __name__ == "__main__":

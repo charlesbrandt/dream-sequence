@@ -590,3 +590,14 @@ Hand over — do not attempt it here — as soon as the task involves any of:
 
 Those all live in the **`dream-sequence`** skill, which is the operator's guide.
 This one is the writer's.
+
+## Summary and look
+
+- Write `summary.md` in the project: one short paragraph telling the story to
+  someone who has not read it, ending included. The render pages show it at the
+  top (without it they fall back to the README's opening).
+- Choose the art style from what the story asks for, and keep it unlike the
+  other projects in the collection.
+- Where the source does not tie its people to a place or period that fixes how
+  they look, give the cast varied looks and state them; a model left to guess
+  draws the same ones every time.

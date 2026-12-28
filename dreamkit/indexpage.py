@@ -12,9 +12,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-from . import frames, jobs
+from . import frames, jobs, yamlio
 
 NAME = "index.html"
+SUMMARY = "summary.md"
 
 _STYLE = """
 body{font:15px/1.45 system-ui,sans-serif;margin:2rem auto;max-width:1400px;padding:0 1rem;
@@ -26,6 +27,10 @@ h2{margin:2.5rem 0 .3rem;font-size:1.1rem}
 figure{margin:0;width:420px;max-width:100%}
 img,video{width:100%;border-radius:4px;display:block}
 figcaption{font-size:.8rem;color:#98958f;margin-top:.25rem}
+.summary{max-width:75ch;font-size:1.05rem}
+.card{display:flex;flex-wrap:wrap;gap:1.2rem;margin:1.8rem 0}
+.card img{width:360px}
+.card div{flex:1;min-width:280px}
 .none{padding:2rem;border:1px dashed #555;border-radius:4px;color:#98958f}
 """
 
@@ -56,6 +61,66 @@ def _take(project: Path, row: dict) -> str:
     return f"<figure>{media}<figcaption>{html.escape(caption)}</figcaption></figure>"
 
 
+def summary(project: Path) -> list[str]:
+    """What the piece is about, as paragraphs: ``summary.md``, else the README opening."""
+    for name, limit in ((SUMMARY, None), ("README.md", 2)):
+        path = project / name
+        if path.is_file():
+            blocks = path.read_text(encoding="utf-8").split("\n\n")
+            paragraphs = [" ".join(b.split()) for b in blocks
+                          if b.strip() and not b.lstrip().startswith(("#", ">", "-", "|", "*"))]
+            if paragraphs:
+                return paragraphs[:limit]
+    return []
+
+
+def _summary_html(project: Path) -> str:
+    return "".join(f'<p class="summary">{html.escape(p)}</p>' for p in summary(project))
+
+
+def build_workspace(root: Path) -> Path:
+    """Write ``<root>/index.html``: every project with a render, newest first.
+
+    Only collections marked ``visibility: open`` are listed, so the page never
+    names private work. It links into each project's own page.
+    """
+    cards = []
+    for marker in sorted(root.glob("*/COLLECTION.yaml")):
+        if str(yamlio.load(marker).get("visibility")) != "open":
+            continue
+        for page in sorted(marker.parent.glob(f"*/renders/{NAME}")):
+            project = page.parent.parent
+            rows = [r for r in jobs.read_records(page.parent / "manifest.jsonl")
+                    if r.get("status") == "complete" and (project / str(r.get("path"))).is_file()]
+            if not rows:
+                continue
+            latest = max(str(r.get("ts")) for r in rows)
+            images = [r for r in rows if r.get("kind") not in ("video", "audio")]
+            # The first frame's newest take stands for the project.
+            cover = max((r for r in images
+                         if r.get("slug") == min(str(i.get("slug")) for i in images)),
+                        key=lambda r: str(r.get("ts")), default=None)
+            base = quote(project.relative_to(root).as_posix())
+            href = f"{base}/renders/{NAME}"
+            try:
+                title = yamlio.load(project / "state.yaml").get("title") or project.name
+            except Exception:  # noqa: BLE001 -- a bad state file only costs the title
+                title = project.name
+            picture = (f'<a href="{href}"><img src="{base}/{quote(str(cover["path"]))}" '
+                       'loading="lazy" alt=""></a>') if cover else ""
+            cards.append((latest, f'<section class="card">{picture}<div>'
+                          f'<h2><a href="{href}">{html.escape(str(title))}</a></h2>'
+                          f"<p>{html.escape(marker.parent.name)} · last render {_when(latest)}</p>"
+                          f"{_summary_html(project)}</div></section>"))
+    out = ["<!doctype html>", '<meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width,initial-scale=1">',
+           "<title>dreams</title>", f"<style>{_STYLE}</style>", "<h1>Latest work</h1>"]
+    out += [card for _, card in sorted(cards, reverse=True)]
+    page = root / NAME
+    page.write_text("\n".join(out) + "\n", encoding="utf-8")
+    return page
+
+
 def build(project: Path) -> Path:
     """Write ``renders/index.html`` for *project* and return its path.
 
@@ -77,7 +142,8 @@ def build(project: Path) -> Path:
     out = ["<!doctype html>", '<meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
            f"<title>{title} renders</title>", f"<style>{_STYLE}</style>",
-           f"<h1>{title}</h1>",
+           '<p><a href="../../../index.html">all projects</a></p>',
+           f"<h1>{title}</h1>", _summary_html(project),
            f"<p>{len(scenes)} frames, {sum(len(t) for t in takes.values())} takes. "
            f"Built {built}; newest take first.</p>"]
     for slug in slugs:
