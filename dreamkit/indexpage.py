@@ -106,11 +106,17 @@ def build_workspace(root: Path) -> Path:
                 title = yamlio.load(project / "state.yaml").get("title") or project.name
             except Exception:  # noqa: BLE001 -- a bad state file only costs the title
                 title = project.name
+            wanted = {p.stem for p in (project / "frames").glob("*.md")}
+            done = len(wanted & {str(r.get("slug")) for r in rows})
+            progress = ""
+            if wanted:
+                progress = (f" · all {done} frames rendered" if done == len(wanted)
+                            else f" · {done} of {len(wanted)} frames rendered")
             picture = (f'<a href="{href}"><img src="{base}/{quote(str(cover["path"]))}" '
                        'loading="lazy" alt=""></a>') if cover else ""
             cards.append((latest, f'<section class="card">{picture}<div>'
                           f'<h2><a href="{href}">{html.escape(str(title))}</a></h2>'
-                          f"<p>{html.escape(marker.parent.name)} · last render {_when(latest)}</p>"
+                          f"<p>{html.escape(marker.parent.name)} · last render {_when(latest)}{progress}</p>"
                           f"{_summary_html(project)}</div></section>"))
     out = ["<!doctype html>", '<meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
