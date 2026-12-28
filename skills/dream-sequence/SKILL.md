@@ -236,7 +236,9 @@ Steps:
 9. **Dry run.** `render.py <project> --dry-run --phase storyboard` lists every frame (it refuses without `--phase`).
    `preflight.py <project> --phase storyboard --model <engine>` should fail only on the gate and the working-tree line.
    Read its memory line as a number to check on the render host, not as a pass.
-10. **Record it.** The project's `docs/notes.md` (status, sources, choices, the gate YAML, the queue command and its
+10. **Outline and who's-who** for the review page (see "Story outline and who's-who"). Not gated and not needed for
+    rendering, so it can run while stills are queued.
+11. **Record it.** The project's `docs/notes.md` (status, sources, choices, the gate YAML, the queue command and its
     preconditions), the `ROADMAP.md` line marked "prepared, gate pending", and the render host's list of ready
     projects, if you keep one.
 
@@ -360,6 +362,51 @@ tale: [100, 900]                 # 1-based, inclusive
 frames:
   010-a-door: [100, 130]         # or several: [[100, 130], [400, 410]]
 ```
+
+### Story outline and who's-who
+
+`outline.md` turns the page into layers: parts, then scenes, then a plain retelling, then the source text. It replaces
+"Read the whole story" and the passages under each frame. Cut where the story turns, not by chapter. Format:
+
+```markdown
+source: source/book.txt
+
+## 1. A part
+
+One-sentence gist.
+
+### A scene
+
+One-sentence gist.
+
+lines: 100-140
+frames: 010-a-door
+
+The retelling, in plain modern English, saying only what those lines say.
+```
+
+The `## Who's who` section of `about.md` is its glossary, one bullet per character
+(`- **The reed**, who says... <!-- also: reeds -->`). Names in the outline show their entry on hover or tap. Matching
+is case-sensitive, a leading "The" is optional, and `also:` adds other wordings.
+
+**Draft it with a local model**, so this does not depend on a long assistant session:
+
+```bash
+scripts/outline/outline.py --source <project>/source/book.txt --source-as source/book.txt \
+    --lines <first>-<last> --passages <project>/passages.yaml --story "Title" --out <workdir>
+```
+
+It needs an OpenAI-compatible server (`--url`, or `$GUFO_URL`), sends it the whole tale once and then each scene, and
+writes `outline.draft.md`, `whos-who.draft.md` and `review.md` to `<workdir>`, never into the project. A rerun resumes
+from its cache. Then, before copying anything in:
+
+1. Read every item in `review.md` against the source.
+2. Read each scene's retelling against its lines. The model's check of its own work misses things.
+3. Check the glossary: one entry per character, no character missing, no `also:` word that can mean two people.
+4. Add claims to `facts.jsonl` only for what was read in the source.
+5. Rebuild with `render.py <project> --index` and open the page.
+
+The whole tale has to fit the model's context. A very long book needs one run per section, merged by hand.
 
 These files and `summary.md` are not gated, so editing them leaves an approval
 standing. To find the ranges, list the line number and opening words of each

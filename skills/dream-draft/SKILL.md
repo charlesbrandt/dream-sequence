@@ -614,6 +614,9 @@ This one is the writer's.
   top (without it they fall back to the README's opening).
 - For an adaptation, also write `lessons.md` and `passages.yaml` (see
   `dream-sequence`, "Pages for the owner to review").
+- For an adaptation of a text, also give it `outline.md` and a "Who's who" in
+  `about.md`, so a reader can follow the story without the original (see
+  `dream-sequence`, "Story outline and who's-who"; a script drafts both).
 - Choose the art style from what the story asks for, and keep it unlike the
   other projects in the collection.
 - Where the source does not tie its people to a place or period that fixes how
