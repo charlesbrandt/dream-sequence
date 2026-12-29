@@ -35,20 +35,34 @@ Answer with JSON only:
 
 {text}"""
 
-RETELL = """Retell this scene from "{story}" for a reader who finds the old language hard. Use only what the passage says;
-add no motives, feelings or details of your own. Plain modern English, short sentences, present tense. Name people
-rather than "he" or "she" when it could be unclear. Do not use knowledge of the story from elsewhere.
-"gist" is one sentence. "retelling" is 2 to 5 sentences, shorter than the passage.
+RETELL = """Retell one scene from "{story}" for a reader who finds the old language hard. Give the gist, not a
+translation: keep what a reader needs to follow the story and leave out lists and ornament. Use only what the text
+says; add no motives, feelings or details of your own, and nothing you know about the story from elsewhere.
+Plain modern English, present tense. Use a name where "he" or "she" could be unclear, and pronouns otherwise.
+When a character lies or tells a tale, say so ("she claims that ..."); do not narrate it as fact.
+BEFORE and AFTER are there only so you know who is speaking and why the scene starts; do not retell them, except that
+one clause may say what sets the scene off.
+"gist" is one sentence. "retelling" is 2 to 5 sentences, at most 90 words.
 Scene title: {title}
 Answer with JSON only: {{"gist":"","retelling":""}}
 
+BEFORE:
+{before}
+
 PASSAGE:
-{text}"""
+{text}
+
+AFTER:
+{after}"""
 
 CHECK = """Compare the retelling with the passage it was made from. List each statement in the retelling that the passage
-does not support or gets wrong (who did what to whom, numbers, order, names), and any event important to the plot that
-is missing. Old spelling and wording are not errors. If there is nothing, answer with an empty list.
+does not support or gets wrong (who did what to whom, numbers, order, names, a lie told as fact), and any event a reader
+would need to follow the plot that is missing. The retelling is a short gist: leaving out detail is not a problem.
+BEFORE is context the retelling may draw one clause from. Old spelling and wording are not errors. If there is nothing, answer with an empty list.
 Answer with JSON only: {{"problems":["..."]}}
+
+BEFORE:
+{before}
 
 PASSAGE:
 {text}
@@ -60,8 +74,9 @@ WHO = """Here is an outline of a story. Make a glossary of every character in it
 speak or act, and unnamed people and groups ("the sisters", "the ferryman"). Put them in groups a reader would find
 useful, in order of appearance. For each give:
   "name": as the outline writes it, in full;
-  "also": every OTHER exact wording the outline uses for the same character, matching case. Leave out pronouns and
-          words that could mean someone else (such as "husband" or "daughter" when there are several);
+  "also": other names or titles the outline uses for the same character, matching case. Not pronouns, and not
+          descriptions that could mean someone else at another point ("husband", "the girl", "the beast"). Usually
+          this list is empty or has one or two entries;
   "who": one or two short sentences saying who this is, to follow the name after a comma.
 Use only what the outline says.
 Answer with JSON only: {{"groups":[{{"title":"","characters":[{{"name":"","also":[],"who":""}}]}}]}}
@@ -171,8 +186,10 @@ def main(argv: list[str] | None = None) -> None:
 
     for i, s in enumerate(scenes, 1):
         text = passage(s["first"], s["last"])
-        s.update(model.ask(RETELL.format(story=story, title=s["title"], text=text)))
-        found = model.ask(CHECK.format(text=text, retelling=s["retelling"]), "medium")["problems"]
+        before = passage(max(first, s["first"] - 8), s["first"] - 1)
+        after = passage(s["last"] + 1, min(last, s["last"] + 4))
+        s.update(model.ask(RETELL.format(story=story, title=s["title"], before=before, text=text, after=after)))
+        found = model.ask(CHECK.format(before=before, text=text, retelling=s["retelling"]), "medium")["problems"]
         review += [f"{s['title']} (lines {s['first']}-{s['last']}): {p}" for p in found]
         print(f"scene {i}/{len(scenes)} done", flush=True)
 
@@ -191,10 +208,12 @@ def main(argv: list[str] | None = None) -> None:
 
     who = ["## Who's who", "Everyone in the outline, roughly in order of appearance.", ""]
     seen_text = outline.partition("source:")[2]
-    for group in model.ask(WHO.format(text=outline), "medium", 16000)["groups"]:
+    groups = model.ask(WHO.format(text=outline), "medium", 16000)["groups"]
+    claimed = [a for g in groups for c in g["characters"] for a in c.get("also", [])]
+    for group in groups:
         who += [f"**{group['title']}**", ""]
         for c in group["characters"]:
-            also = [a for a in c.get("also", []) if a in seen_text and a != c["name"]]
+            also = [a for a in c.get("also", []) if a in seen_text and a != c["name"] and claimed.count(a) == 1]
             bare = re.sub(r"^[Tt]he ", "", c["name"])
             if bare not in seen_text and not also:
                 review.append(f"who's who: '{c['name']}' is never written that way in the outline")
