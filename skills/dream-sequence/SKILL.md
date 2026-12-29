@@ -406,6 +406,11 @@ from its cache. Then, before copying anything in:
 4. Add claims to `facts.jsonl` only for what was read in the source.
 5. Rebuild with `render.py <project> --index` and open the page.
 
+Expect real errors. In two trials on a 1,100-line tale in Elizabethan English (a 35B local model), the drafts had
+usable scene cuts and glossary groups, but each still got who-did-what wrong, told a character's lie as fact and lost
+a turn of the plot between two scenes. The model's own check missed most of these and raised some false ones. Errors
+in a retelling carry into the glossary, so fix the outline first. Retellings also run longer than a hand-written gist.
+
 The whole tale has to fit the model's context. A very long book needs one run per section, merged by hand.
 
 These files and `summary.md` are not gated, so editing them leaves an approval
