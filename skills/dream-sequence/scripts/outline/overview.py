@@ -67,6 +67,15 @@ Answer with JSON only: {{"characters":[{{"name":"","also":[],"who":""}}]}}
 {draft}"""
 
 
+MERGE = """These who's-who entries were written one book at a time for "{title}". Under each name is every description
+given for it, with the book. For each name, write one entry. If the descriptions are of one and the same, combine them
+into one or two short sentences. If they are of different beings who share the name, say so and tell them apart by book:
+"two different figures: in Book 8, ...; in Book 14, ...". Use only these descriptions.
+Answer with JSON only: {{"entries":[{{"name":"","who":""}}]}}
+
+{entries}"""
+
+
 def parse_json(reply: str) -> dict:
     start = reply.find("{")
     if start < 0:
@@ -143,9 +152,23 @@ def main(argv: list[str] | None = None) -> None:
             part["source"] = chunk["file"]
         parts += draft["parts"]
         for c in model.ask(WHO.format(title=plan["title"], draft=json.dumps(draft)))["characters"]:
-            known = people.setdefault(c["name"], c)
-            known["also"] = sorted(set(known.get("also", [])) | set(c.get("also", [])))
+            known = people.setdefault(c["name"], {"name": c["name"], "also": [], "said": []})
+            known["also"] = sorted(set(known["also"]) | set(c.get("also", [])))
+            known["said"].append((chunk["label"], c["who"]))
         print(f"{chunk['label']}: {len(found)} problems, {len(real)} applied", flush=True)
+
+    # One popup per name: namesakes must be told apart, not silently merged.
+    repeated = {n: c["said"] for n, c in people.items() if len(c["said"]) > 1}
+    merged = {}
+    names = list(repeated)
+    for start in range(0, len(names), 60):
+        entries = "\n".join(f"{n}\n" + "\n".join(f"  {label}: {who}" for label, who in repeated[n])
+                            for n in names[start:start + 60])
+        merged.update({e["name"]: e["who"] for e in model.ask(MERGE.format(title=plan["title"], entries=entries))["entries"]})
+    for n, c in people.items():
+        if n in repeated and n not in merged:
+            review.append(f"who's who: '{n}' has several descriptions and was not merged; only the first is shown")
+        c["who"] = merged.get(n, c["said"][0][1])
 
     # The renderer takes one source file per outline; a plan with several writes it per scene range.
     sources = list(dict.fromkeys(p["source"] for p in parts))
@@ -162,6 +185,11 @@ def main(argv: list[str] | None = None) -> None:
     claimed = [a for c in people.values() for a in c["also"]]
     who = ["## Who's who", "Everyone in the outline, in order of appearance.", ""]
     for c in people.values():
+        # "The rivers" or "The hostage" would pop up on any later rivers or hostage.
+        bare = re.sub(r"^[Tt]he ", "", c["name"])
+        if bare != c["name"] and bare.islower() and sum(
+                any(bare in s["retelling"] + s["gist"] for s in part["scenes"]) for part in parts) > 1:
+            continue
         also = [a for a in c["also"] if a in body and a not in people and claimed.count(a) == 1]
         mark = f" <!-- also: {', '.join(also)} -->" if also else ""
         who.append(f"- **{c['name']}**, {c['who']}{mark}")
