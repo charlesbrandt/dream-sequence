@@ -64,6 +64,37 @@ With several people:
 
 The sections below describe the single steps, for refining one capture by hand.
 
+## Long videos
+
+Cut anything over about half a minute into pieces first (`split.py --max 30`).
+The converted copy is uploaded to ComfyUI, whose default limit is 100 MB
+(`--max-upload-size`); `mocap.py` does not check, and fails with `curl` exit 22.
+Raising the limit is not enough: the capture holds every frame in memory at once.
+
+Queue one `mocap.py run ... --submit` per piece in a shell loop. Running the
+loop again retries failures and reuses finished captures. A successful capture
+removes its own server files; a failed one leaves its folder, with the video
+copy, under `~/.cache/dreams-mocap/` on the capture host.
+
+## Joining a long video's pieces
+
+After `split.py --max`, give every piece the same `--pitch` (a rerun reuses the
+capture; `$M/tilt.py renders/mocap/shot-???` suggests one from all of them), then `$M/merge.py renders/mocap/merged renders/mocap/shot-???`. It
+matches people across each join and writes one BVH each (`--one-person` if there
+is only one). Check that no piece is
+missing, or everything after it lands early. A short junk track in a piece can
+skew everyone's depth in it (`depth_scale` far from 1 in `motions.json`), which
+shows as a large "hips apart" figure at the join.
+
+Read the join lines and look for large frame-to-frame hip steps in the merged
+file: they point to pieces worth checking against the overlay. `--split M:SS`
+starts a new file at a cut. A cut where the person stays in place may show
+nothing in either the motion or a frame-difference check.
+
+A tilt fitted on one piece is unreliable (pieces from one fixed camera came out
+0 to 30 degrees apart); use `tilt.py`, and drop a piece that sits at the edge of
+its range. `tilt.py` shows how far the pieces agree, not whether they are right.
+
 ## What works as input
 
 Whole bodies and feet in frame, steady camera. Spins and a back turned to

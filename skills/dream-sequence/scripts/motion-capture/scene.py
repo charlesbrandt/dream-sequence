@@ -1,7 +1,7 @@
 """Put every captured person on one level floor, keeping them where they were.
 
     blender --background --factory-startup --python-exit-code 1 --python $S/scene.py -- \
-        capturedir outdir [--keep-height] [--pitch DEG]
+        capturedir outdir [--keep-height] [--pitch DEG] [--feet-only FILE.npz]
 
 Reads capturedir/capture.json and slot-K.glb (from capture.py). A tilted camera is
 removed by one rotation shared by everyone, so distances between people survive.
@@ -10,7 +10,9 @@ each person's leftover height drift is removed; --keep-height (for jumps and
 stairs) does neither. While a person is off screen their pose is held.
 
 Writes outdir/person-NN.scene.glb, numbered left to right as each first appears,
-and outdir/scene.json. Assumes a flat floor and a camera that does not move.
+and outdir/scene.json. A short track (a false detection, usually) does not
+count toward the tilt or the floor. --feet-only saves the foot points the tilt is
+fitted on, for tilt.py, and stops. Assumes a flat floor and a camera that does not move.
 """
 import bpy, json, math, os, sys
 import numpy as np
@@ -20,6 +22,8 @@ args = sys.argv[sys.argv.index("--") + 1:]
 src, dst = os.path.abspath(args[0]), os.path.abspath(args[1])
 keep_height = "--keep-height" in args
 given_pitch = float(args[args.index("--pitch") + 1]) if "--pitch" in args else None
+feet_only = args[args.index("--feet-only") + 1] if "--feet-only" in args else None
+SOLID = 60  # frames a track needs to have a say in the shared floor
 EDGE = 4  # frames; smoothing bleeds the empty slot's junk pose this far into a presence
 
 info = json.load(open(os.path.join(src, "capture.json")))
@@ -80,7 +84,12 @@ for p in people:
 for act in list(bpy.data.actions):
     bpy.data.actions.remove(act)
 
-pooled = np.concatenate([p["low"][p["core"]] for p in people])
+need = min(SOLID, N // 2)
+solid = [p for p in people if sum(p["seen"]) >= need] or people
+if feet_only:
+    np.savez(feet_only, *[p["low"][p["core"]] for p in solid])
+    sys.exit(0)
+pooled = np.concatenate([p["low"][p["core"]] for p in solid])
 
 
 def lowest(pts, t):  # per-frame height of the lowest foot point, levelled by pitch t
@@ -105,7 +114,7 @@ def fit(groups):
 # One camera guesses a person's depth from their size, so two people can sit at
 # wrong depths relative to each other, which looks like a tilted floor. Their own
 # steps toward and away from the camera do not have that error: fit on those.
-each = [p["low"][p["core"]] for p in people]
+each = [p["low"][p["core"]] for p in solid]
 depth_range = depth_range_of(pooled)
 warnings = []
 if given_pitch is not None:
@@ -123,9 +132,9 @@ else:
 # (a body size guessed wrong) ends up under it, so slide each person along their
 # rays from the camera until their feet reach the shared floor.
 if not keep_height and len(people) > 1:
-    stand = [float(np.median(lowest(g, pitch))) for g in each]
-    ref = float(np.mean(stand))
-    for p, z in zip(people, stand):
+    ref = float(np.mean([np.median(lowest(g, pitch)) for g in each]))
+    for p in people:
+        z = float(np.median(lowest(p["low"][p["core"]], pitch)))
         s = ref / z if ref < -0.3 and z < -0.3 else 1.0  # needs a floor well below the camera
         if not 0.75 <= s <= 1.33:
             warnings.append(f"slot {p['slot']}: feet are far off the shared floor; depth left as captured")
@@ -134,7 +143,7 @@ if not keep_height and len(people) > 1:
         p["low"] = p["low"] + shift[:, None, :]
         p["world"] = [Matrix.Translation(tuple(d)) @ w for d, w in zip(shift, p["world"])]
         p["depth_scale"] = s
-    pooled = np.concatenate([p["low"][p["core"]] for p in people])
+    pooled = np.concatenate([p["low"][p["core"]] for p in solid])
 floor = float(np.median(lowest(pooled, pitch)))
 R = Matrix.Rotation(-pitch, 4, "X")
 print(f"SCENE camera pitch {math.degrees(pitch):.1f} deg, floor {floor:.2f} m, depth range {depth_range:.2f} m")
