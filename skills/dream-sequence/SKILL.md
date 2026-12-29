@@ -272,6 +272,10 @@ Look
   (a court craft, or a cloth): plain, one colour, no motifs in any frame; name the craft's
   closeness to the setting in `docs/notes.md`.
 - A trickster animal is drawn as the animal it is, not as a grinning human. Keep the setting to plain everyday things.
+- A colour or style sentence that names a character puts that character into scenery shots (a turtle in an empty
+  sky). Keep the look text free of cast names.
+- An object a figure must hold exactly (a stick in a mouth) may not be reachable with image prompts in any style tried;
+  plan a 3D blockout for it.
 - A deity or sacred being: draw its visible effect (light, sea, wind), with no face and no body; say so in
   `characters.md` and `docs/notes.md`.
 - The plates of the edition in hand stay out of the look entirely.
