@@ -236,8 +236,13 @@ Nothing here is adopted. First look, 2026-12-29, at NVIDIA Kimodo
 - Its text encoder builds on Llama 3 8B, which is gated, and needs about 16 GB of memory.
   Motion generation itself peaked near 1.2 GB of GPU memory.
 - One walk with its first and last poses held and no text: keyframes exact after its
-  cleanup step, but the arms were held far out for much of the clip. Text-guided results
-  are not yet judged.
+  cleanup step, but the arms were held far out for much of the clip.
+- With text, the owner judged the renders as looking good. The arms were still wider than
+  the source, and the test clip was a poor choice: CMU 46_01 is described as `walk` but
+  turns about 260 degrees, while the prompt asked for walking forward.
+- **Before testing a generator against a clip, measure its root path** (net turn, start to
+  end distance against path length) and write the prompt and constraints to match. A
+  description such as `walk` does not say the path curves.
 
 Captured clips stay the masters; a converted or generated clip is a copy.
 
