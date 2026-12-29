@@ -225,6 +225,13 @@ From a web search for something to label motion with; none was downloaded or run
 - **BABEL**: the right kind of action labels, non-commercial research use.
 - **Style or manner**: papers such as SMooDi train their own classifier on 100STYLE.
   No confirmed public checkpoint was found, nor an open emotion-from-gait model.
+- **NVIDIA TMR-SOMA-RP-v1** (run 2026-12-29 on 90 public clips): below `motion_classify.py`
+  on action (17% against 49%) and direction (25% against 73%), and below always answering
+  the commonest label (44%, 56%). Better on left against right (84% of 19 clips) and at
+  finding walks and runs by text. Not conclusive: its text side was not checked against
+  known-good examples, and used a substitute build of its text encoder.
+- **MotionGPT3** (captions): not run. Weights are gated on Hugging Face, it needs the SMPL
+  model, and its GitHub repo has no licence file.
 
 ## Generating and editing movements (under evaluation)
 
@@ -243,6 +250,14 @@ Nothing here is adopted. First look, 2026-12-29, at NVIDIA Kimodo
 - **Before testing a generator against a clip, measure its root path** (net turn, start to
   end distance against path length) and write the prompt and constraints to match. A
   description such as `walk` does not say the path curves.
+- A straight walk with its end poses held followed the source path within 3-4 cm. A curved
+  walk did not: the seeds turned the wrong way and looped, whatever the prompt said. Five
+  root waypoints taken from the source fixed it (4-5 cm). **Give path shape as waypoints,
+  not words.** A newly drawn path is untried. The arms stayed wider than the source
+  (0.28-0.32 m from the hips against 0.19 m).
+- A BVH already in SOMA's standard T-pose must be read with `standard_tpose=True`. With
+  `False` the figure collapses (head at hip height) and anything scored on it is noise, so
+  check head and foot heights after any conversion.
 
 Captured clips stay the masters; a converted or generated clip is a copy.
 
