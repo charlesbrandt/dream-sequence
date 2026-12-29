@@ -1,8 +1,11 @@
 """The parts of the video-to-motion pipeline that need no GPU and no Blender."""
 
 import copy
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -17,6 +20,7 @@ except ImportError:  # numpy is only needed for scoring
     np = None
 import capture  # noqa: E402
 import mocap  # noqa: E402
+import split  # noqa: E402
 
 
 def png(pixels, filter_kind=0):
@@ -53,6 +57,41 @@ class Camera(unittest.TestCase):
     def test_fov_follows_the_long_side(self):
         self.assertAlmostEqual(mocap.vertical_fov(1080, 1920), 69.0)
         self.assertAlmostEqual(mocap.vertical_fov(1920, 1080), 42.3, delta=.3)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not installed")
+    def test_size_follows_the_rotation_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            flat, turned = Path(tmp) / "flat.mp4", Path(tmp) / "turned.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=size=64x36:duration=0.1",
+                            "-pix_fmt", "yuv420p", flat], check=True)
+            self.assertEqual(mocap.probe(flat), (64, 36))
+            for angle, size in ((90, (36, 64)), (-90, (36, 64)), (180, (64, 36))):
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-display_rotation", str(angle), "-i", flat,
+                                "-c", "copy", turned], check=True)
+                self.assertEqual(mocap.probe(turned), size, angle)
+
+
+class Shots(unittest.TestCase):
+    def test_short_shots_are_skipped_and_long_ones_divided(self):
+        self.assertEqual(split.shots([4.0, 5.0], 25.0, 2.0, 10.0), [(0.0, 4.0), (5.0, 15.0), (15.0, 25.0)])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg not installed")
+    def test_a_cut_is_found_and_no_frame_crosses_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "two.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:size=64x36:rate=30:d=1",
+                            "-f", "lavfi", "-i", "color=white:size=64x36:rate=30:d=1.5",
+                            "-filter_complex", "concat=n=2", "-pix_fmt", "yuv420p", video], check=True)
+            cuts = split.detect(video, 0.3)
+            self.assertEqual(len(cuts), 1)
+            duration, fps = split.info(video)
+            for i, ((start, end), frames) in enumerate(zip(split.shots(cuts, duration, 0.5), (30, 45))):
+                part = Path(tmp) / f"{i}.mp4"
+                split.export(video, part, start, end, fps)
+                count = subprocess.check_output(
+                    ["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+                     "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", part], text=True)
+                self.assertEqual(int(count.strip().rstrip(",")), frames)
 
 
 @unittest.skipIf(np is None, "numpy not installed")

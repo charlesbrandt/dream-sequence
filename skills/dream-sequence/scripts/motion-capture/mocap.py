@@ -42,11 +42,14 @@ def sh(cmd, **kw):
 
 
 def probe(video: Path) -> tuple[int, int]:
+    """Width and height as displayed: a phone may store portrait video sideways with a rotation flag."""
     out = subprocess.check_output(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "stream=width,height", "-of", "csv=p=0", str(video)], text=True)
-    w, h = out.strip().split(",")[:2]
-    return int(w), int(h)
+         "stream=width,height:stream_side_data=rotation", "-of", "json", str(video)], text=True)
+    stream = json.loads(out)["streams"][0]
+    w, h = stream["width"], stream["height"]
+    turn = next((d["rotation"] for d in stream.get("side_data_list", []) if "rotation" in d), 0)
+    return (h, w) if round(float(turn) / 90) % 2 else (w, h)
 
 
 def make_proxy(video: Path, proxy: Path) -> None:
@@ -146,7 +149,7 @@ def run(a) -> None:
     with video.open("rb") as f:
         while chunk := f.read(1 << 20):
             digest.update(chunk)
-    fov = a.fov or vertical_fov(*probe(video))  # rotation is applied by ffmpeg
+    fov = a.fov or vertical_fov(*probe(video))
     if not a.fov:
         w, h = probe(video)
         print(f"assuming a phone camera: vertical field of view {fov:.1f} deg ({w}x{h}); set --fov if known")

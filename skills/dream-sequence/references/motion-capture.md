@@ -57,7 +57,10 @@ With several people:
   49 cm and 8 degrees.
 - Hand contacts, between people or on one body, are not solved (`contact.py` is
   still a manual step for one person).
-- A moving or zooming camera and cuts are not handled. Split a cut video first.
+- A moving or zooming camera and cuts are not handled. Split a cut video first:
+  `$M/split.py video.mp4 renders/shots --list`, then without `--list`. Each shot is a
+  separate capture, so person numbers do not carry over. It does not detect camera
+  movement; watch each shot, and cut around the moving parts with `--at`.
 
 The sections below describe the single steps, for refining one capture by hand.
 
@@ -66,6 +69,14 @@ The sections below describe the single steps, for refining one capture by hand.
 Whole bodies and feet in frame, steady camera. Spins and a back turned to
 the camera were fine. A full turn actively helps: it is what lets `ground.py` tell a
 sloping floor from a badly captured leg.
+
+The camera should not move at all, and each file should be one continuous shot. From
+reading `scene.py`, not yet from a test: one tilt is fitted for the whole clip and
+camera position is taken as fixed, so a pan or dolly ends up in people's paths and
+headings, a tilt leans bodies, and a zoom reads as people moving nearer or farther.
+Roll is never corrected, so level a crooked video first. Limb poses should suffer
+less than positions. Shots from one fixed setup should get the same `--fov` and
+`--pitch`.
 
 ## The run
 
