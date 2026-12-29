@@ -8,9 +8,62 @@ First done 2026-12-15 on a 16 s phone clip of one person dancing barefoot on a l
 `../scripts/motion-capture/`, as examples: one clip, one person, one capture model so
 far, so expect to adjust them.
 
+## The pipeline
+
+`scripts/motion-capture/mocap.py` does the whole run, for one or several people:
+
+```bash
+M=~/dreams/toolkit/skills/dream-sequence/scripts/motion-capture
+$M/mocap.py run clip.mp4 renders/mocap/clip            # add --submit to queue it and walk away
+```
+
+It writes `person-NN.bvh` and `.glb` (left to right as each first appears, one
+shared space, floor at z=0), `motions.json` (who is on screen when, warnings) and
+`capture/overlay.mp4`. It picks up where it stopped when rerun. Settings for the
+render host and job queues are in `mocap.py --help`.
+
+| Option | When |
+|---|---|
+| `--people N` | most people to track (default 4) |
+| `--fov DEG` | the vertical field of view, if known; else a phone's main camera is assumed |
+| `--keep-height` | jumps or stairs |
+| `--pitch DEG` | the camera's downward tilt, if known; bodies that all lean mean the fit was wrong |
+| `--no-feet` | to see the capture without foot pinning |
+
+Test it on open data only, so it can be rerun freely:
+`$M/harness.py --submit` renders CMU two-person mocap on clay bodies, runs the
+pipeline and scores it against the truth (limb angles, heading, spacing, height,
+identity swaps, presence). `python3 -m unittest tests.test_mocap` needs no GPU.
+The limits in `score.py` catch breakage; they are not a quality bar. A pass only
+covers what is measured (an export with one person's unedited animation passed until
+height was scored), so also look at the overlay or a render. For more multi-person
+truth, CMU's two-subject trials (18/19, 20/21, 22/23) share one coordinate space.
+
+With several people:
+
+- **Levelling is shared.** One camera tilt for everyone, or distances between
+  people change. Then each person's height drift is removed on its own.
+- **An empty tracker slot is not an empty pose.** The body model gets the whole
+  frame and returns a plausible junk pose. Presence comes from the tracker masks,
+  and the pose is held while someone is off screen.
+- **One camera guesses depth from body size**, so a smaller person lands too far
+  back (55-63 cm at 4 m on the test clips). `scene.py` slides each person along
+  their line of sight onto the shared floor, which needs the tilt to be right.
+- **Tilt is the weak estimate.** It is fitted from each person's own steps toward
+  and away from the camera (0.25 m or more, a cutoff set on one clip). When nobody
+  moves in depth it can be 10 degrees out, which leans every body. Pass `--pitch`
+  when you know it (a phone held level is 0). On the harness, with the true tilt,
+  spacing error was 7-16 cm and limb error about 5 degrees; without it, up to
+  49 cm and 8 degrees.
+- Hand contacts, between people or on one body, are not solved (`contact.py` is
+  still a manual step for one person).
+- A moving or zooming camera and cuts are not handled. Split a cut video first.
+
+The sections below describe the single steps, for refining one capture by hand.
+
 ## What works as input
 
-One person, whole body and feet in frame, steady camera. Spins and a back turned to
+Whole bodies and feet in frame, steady camera. Spins and a back turned to
 the camera were fine. A full turn actively helps: it is what lets `ground.py` tell a
 sloping floor from a badly captured leg.
 
@@ -117,5 +170,5 @@ recipe: your ComfyUI notes):
   open up (about 1-3.5 cm on that clip) and are not re-solved. `sidebyside.py` still
   leaves fingers alone.
 - No other capture model has been benchmarked against this clip.
-- More than one person, a moving camera, stairs or jumps: untried. `floor.py` will
-  pull a jump back to the ground.
+- A moving camera, stairs or jumps: untried. `floor.py` will pull a jump back to
+  the ground (`mocap.py --keep-height` does not).

@@ -28,11 +28,22 @@ DEFAULTS = {
     "comfyui_url": "http://127.0.0.1:8188",  # ComfyUI's own default port
     "ssh_host": "",
     "models_dir": "",
+    # motion capture (skills/dream-sequence/scripts/motion-capture/mocap.py)
+    "mocap_queue": "",
+    "mocap_pueue": "",
+    "mocap_purge": "",
+    "mocap_local_queue": "",
+    "mocap_remote_comfyui_url": "http://127.0.0.1:8188",  # as seen from ssh_host
 }
 _ENV = {
     "comfyui_url": "DREAMS_COMFYUI_URL",
     "ssh_host": "DREAMS_SSH_HOST",
     "models_dir": "DREAMS_MODELS_DIR",
+    "mocap_queue": "DREAMS_MOCAP_QUEUE",
+    "mocap_pueue": "DREAMS_MOCAP_PUEUE",
+    "mocap_purge": "DREAMS_MOCAP_PURGE",
+    "mocap_local_queue": "DREAMS_MOCAP_LOCAL_QUEUE",
+    "mocap_remote_comfyui_url": "DREAMS_MOCAP_REMOTE_COMFYUI_URL",
 }
 
 
