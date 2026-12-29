@@ -9,21 +9,23 @@ are lined up segment by segment (direction, plus the palm's normal for the roll)
 Segment directions therefore match the source; fingertip contacts do not have to,
 because the two hands have different proportions.
 """
-import bpy
+import bpy, os, sys
 from mathutils import Matrix
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")))
+from dreamkit import joints as joint_names
 
 SEG = ("01", "02", "03")
-# MHR right-hand joints: base, middle, end, tip. The left hand is the same + 36.
-# Not used: 43 (pinky metacarpal) and 60 (thumb root), which MPFB has no bone for;
-# their motion still reaches the bones below them, because turns are taken in world space.
-CHAINS = {"thumb": (61, 62, 63, 64), "index": (56, 57, 58, 59), "middle": (52, 53, 54, 55),
-          "ring": (48, 49, 50, 51), "pinky": (44, 45, 46, 47)}
-WRIST = {"r": 42, "l": 78}
-OFFSET = {"r": 0, "l": 36}
+# Finger chains and wrist indices come from dreamkit/joints.py. The fingers' identities
+# are not named there. Not used: the pinky and thumb bases (43 and 60), which MPFB has no
+# bone for; their motion still reaches the bones below them, because turns are taken in
+# world space.
+CHAINS = {f: joint_names.mhr_chain(f, "r") for f in joint_names.MHR_FINGERS}
+WRIST = {"r": joint_names.mhr_index("RightHand"), "l": joint_names.mhr_index("LeftHand")}
 
 
 def source_bone(arm, i):
-    for name in (f"bone_{i:03d}", f"joint_{i:03d}"):
+    for form in ("glb", "bvh"):
+        name = joint_names.mhr_native(i, form)
         if name in arm.data.bones:
             return name
     raise KeyError(f"no joint {i} in {arm.name}: fingers need an MHR skeleton")
@@ -46,7 +48,7 @@ class HandMap:
                 return sw @ source.data.bones[source_bone(source, i)].head_local
 
             def chain(f):
-                return [i + OFFSET[side] for i in CHAINS[f]]
+                return list(joint_names.mhr_chain(f, side))
 
             wrist = WRIST[side]
             ns = (s(chain("index")[0]) - s(wrist)).cross(s(chain("pinky")[0]) - s(wrist))

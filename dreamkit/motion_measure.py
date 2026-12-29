@@ -1,7 +1,7 @@
 """Measure what a BVH clip does: gait, direction, and whether it starts or stops.
 
 Only the hips and legs are read, so this works on any biped skeleton whose thigh
-and foot joints can be named (see SKELETONS). Speeds are in leg lengths per second,
+and foot joints can be named (see dreamkit/joints.py). Speeds are in leg lengths per second,
 which makes units and body size drop out.
 
 It answers for locomotion and abstains otherwise: a dancer crosses the floor at
@@ -14,11 +14,14 @@ from pathlib import Path
 
 import numpy as np
 
-# (left thigh, left knee, left foot, right thigh, right knee, right foot)
+from dreamkit import joints as joint_names
+
+# Label printed for a clip -> the skeletons in dreamkit/joints.py it may be (first match wins).
+# The labels are what motion_classify.py prints; the file's own leg names come from joints.py.
 SKELETONS = {
-    "cmu/accad": ("LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"),
-    "100style": ("LeftHip", "LeftKnee", "LeftAnkle", "RightHip", "RightKnee", "RightAnkle"),
-    "our capture": ("joint_002", "joint_003", "joint_004", "joint_018", "joint_019", "joint_020"),
+    "cmu/accad": ("cmu", "accad", "accad-short"),
+    "100style": ("100style",),
+    "our capture": ("mhr",),
 }
 
 # Speeds are in leg lengths per second. Checked with motion_classify.py --score.
@@ -126,12 +129,20 @@ def measure(path, frames=None):
     elif len(data) > 2:
         data = data[1:]  # several converters put a T-pose in frame 0
     have = {j.name for j in joints}
-    skeleton = next((k for k, names in SKELETONS.items() if set(names) <= have), None)
+    skeleton, leg = None, None
+    for label, keys in SKELETONS.items():
+        for key in keys:
+            names = [joint_names.native(key, std) for std in joint_names.LEG_NAMES]
+            if set(names) <= have:
+                skeleton, leg = label, names
+                break
+        if skeleton:
+            break
     if not skeleton:
-        raise ValueError("unknown skeleton: add its thigh, knee and foot names to SKELETONS")
+        raise ValueError("unknown skeleton: add its leg joints to dreamkit/joints.py")
     if len(data) < 5:
         raise ValueError("fewer than 5 frames")
-    lt, lk, lf, rt, rk, rf = positions(joints, data, SKELETONS[skeleton])
+    lt, lk, lf, rt, rk, rf = positions(joints, data, leg)
     leg = np.median(np.linalg.norm(lt - lk, axis=1) + np.linalg.norm(lk - lf, axis=1))
     hips = (lt + rt) / 2
 

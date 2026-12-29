@@ -53,7 +53,7 @@ It measures hips and feet, so it answers idle/walk/run, direction and start/stop
 says why it left the rest empty. Manner, interaction and non-locomotion actions (dance,
 sit) are not measured. Look at the clip before copying a proposal onto a card: some
 dances still come back as a run or as idle. A new skeleton needs its thigh, knee and
-foot names in `dreamkit/motion_measure.py:SKELETONS`.
+leg joint names in `dreamkit/joints.py` (see `motion-capture.md`, Joint names).
 
 ### Before changing how it measures
 
@@ -225,6 +225,21 @@ From a web search for something to label motion with; none was downloaded or run
 - **BABEL**: the right kind of action labels, non-commercial research use.
 - **Style or manner**: papers such as SMooDi train their own classifier on 100STYLE.
   No confirmed public checkpoint was found, nor an open emotion-from-gait model.
+
+## Generating and editing movements (under evaluation)
+
+Nothing here is adopted. First look, 2026-12-29, at NVIDIA Kimodo
+(github.com/nv-tlabs/kimodo): text plus pose keyframes, hand and foot targets and paths.
+
+- It works on the SOMA skeleton. Its BVH import does not read CMU, 100STYLE, ACCAD or our
+  captures, so clips must be retargeted first; its model has no fingers.
+- Its text encoder builds on Llama 3 8B, which is gated, and needs about 16 GB of memory.
+  Motion generation itself peaked near 1.2 GB of GPU memory.
+- One walk with its first and last poses held and no text: keyframes exact after its
+  cleanup step, but the arms were held far out for much of the clip. Text-guided results
+  are not yet judged.
+
+Captured clips stay the masters; a converted or generated clip is a copy.
 
 ## Capturing a movement from video
 

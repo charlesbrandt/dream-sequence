@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fingers import HandMap
+from dreamkit import joints as joint_names
 args = sys.argv[sys.argv.index("--") + 1:]
 src, out = os.path.abspath(args[0]), os.path.abspath(args[1])
 still = int(args[args.index("--still") + 1]) if "--still" in args else None
@@ -35,11 +36,13 @@ for o in sc.objects:
         o.hide_render = True
 acts = list(bpy.data.actions)
 f0 = int(min(a.frame_range[0] for a in acts)); f1 = int(max(a.frame_range[1] for a in acts))
-B = lambda i: f"bone_{i:03d}"
-# target bone: (source bone, target child for direction, source child for direction)
-MAP = {"pelvis": (1, "spine_01", 34), "spine_01": (34, "spine_02", 35), "spine_02": (35, "spine_03", 37),
-       "spine_03": (37, "neck_01", 110), "neck_01": (110, "head", 113), "head": (113, None, None)}
-for s_, (cl, ua, la, ha, th, ca, fo) in {"l": (74, 75, 76, 78, 2, 3, 4), "r": (38, 39, 40, 42, 18, 19, 20)}.items():
+B = lambda std: joint_names.native("mhr", std, "glb")  # standard name -> the GLB's bone_NNN
+# target bone: (source joint, target child for direction, source child for direction); names are SOMA's
+MAP = {"pelvis": ("Hips", "spine_01", "Spine1"), "spine_01": ("Spine1", "spine_02", "Spine2"),
+       "spine_02": ("Spine2", "spine_03", "Chest"), "spine_03": ("Chest", "neck_01", "Neck1"),
+       "neck_01": ("Neck1", "head", "Head"), "head": ("Head", None, None)}
+for s_, side in {"l": "Left", "r": "Right"}.items():
+    cl, ua, la, ha, th, ca, fo = (side + part for part in ("Shoulder", "Arm", "ForeArm", "Hand", "Leg", "Shin", "Foot"))
     MAP |= {f"clavicle_{s_}": (cl, f"upperarm_{s_}", ua), f"upperarm_{s_}": (ua, f"lowerarm_{s_}", la),
             f"lowerarm_{s_}": (la, f"hand_{s_}", ha),
             f"thigh_{s_}": (th, f"calf_{s_}", ca), f"calf_{s_}": (ca, f"foot_{s_}", fo), f"foot_{s_}": (fo, None, None)}
@@ -62,7 +65,7 @@ for name, shape, rgb in BODIES:
 sc.frame_set(f0)
 SW = S.matrix_world.to_3x3().normalized()
 def shead(i): return S.data.bones[B(i)].head_local
-src_leg = (shead(2) - shead(3)).length + (shead(3) - shead(4)).length
+src_leg = (shead("LeftLeg") - shead("LeftShin")).length + (shead("LeftShin") - shead("LeftFoot")).length
 plan = []
 for n, (name, rig, mesh) in enumerate(targets):
     d = rig.data.bones
@@ -89,7 +92,7 @@ def lowest(mesh):
 for f in (range(f0, f1 + 1) if still is None else [still]):
     sc.frame_set(f)
     W = S.matrix_world.copy()
-    hips = W @ S.pose.bones[B(1)].head
+    hips = W @ S.pose.bones[B("Hips")].head
     floor = lowest(smesh)
     for rig, mesh, k, fix, order, x0, hands in plan:
         rig.location = (0, 0, 0)
@@ -183,7 +186,7 @@ sun.data.energy = 3; sun.rotation_euler = (math.radians(40), 0, math.radians(35)
 sc.collection.objects.link(sun)
 xs, ys = [], []
 for f in range(f0, f1 + 1, 15):
-    sc.frame_set(f); h = S.matrix_world @ S.pose.bones[B(1)].head
+    sc.frame_set(f); h = S.matrix_world @ S.pose.bones[B("Hips")].head
     xs.append(h.x); ys.append(h.y)
 cx, cy = (min(xs) + max(xs)) / 2 + 1.6, (min(ys) + max(ys)) / 2
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))

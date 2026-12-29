@@ -171,6 +171,30 @@ recipe: your ComfyUI notes):
 - Only the motion may go in the toolkit (`motions/data/`), when the owner has said so
   for that clip. Never the footage, and no pointer to it.
 
+## Joint names
+
+`dreamkit/joints.py` holds one table per skeleton: our captures (MHR, 126 joints plus the
+`body_world` root), CMU, 100STYLE, ACCAD, and a 21-joint ACCAD variant. Each maps the file's
+own joint name to a SOMA name (kimodo's `somaskel77`, the standard), or to `None` where the
+joint is a helper or has no counterpart. Unnamed joints keep their numbers. Nothing is renamed
+in any file, and the scripts that used to hard-code numbers (`feet.py`, `fingers.py`,
+`retarget.py`, `sidebyside.py`, `to_bvh.py`, `dreamkit/motion_measure.py`) look names up instead.
+
+- `joints.native(skeleton, SOMA name)` gives a file's name; `joints.standard(skeleton, file name)`
+  gives the SOMA name. For our captures, `mhr_index` and `mhr_native` also take numbers and
+  the bvh or glb form (`joint_NNN`, `bone_NNN`).
+- `APPROXIMATE` says where the name is the nearest joint rather than the same one: our capture
+  has four spine joints to SOMA's three and one neck joint to two; the other sets have no toe
+  end and no fingers.
+- `VERIFIED` says how each table was checked: hierarchy, bone lengths against the SOMA T-pose,
+  and left against right on every frame (the sign of left minus right against up x toe direction).
+  No joint was checked by rotating it. Our finger joints are not named: the captured hands
+  are curled, so which finger is which was not checked.
+- `tests/test_joints.py` checks the tables' consistency (names, left-right pairs, round trips),
+  not the names against the data.
+- Only labels: nothing imports Kimodo or SOMA. The reference data was read from the public
+  repositories as text (`kimodo/skeleton/definitions.py` and its T-pose BVH), 2026-12-29.
+
 ## Not done yet
 
 - Hand contacts are not re-solved for a new body's proportions.

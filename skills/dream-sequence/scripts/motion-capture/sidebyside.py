@@ -11,6 +11,8 @@ the camera on the first frame and scaled by leg length.
 import addon_utils, bpy, importlib, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")))
+from dreamkit import joints as joint_names
 args = sys.argv[sys.argv.index("--") + 1:]
 clips = [(os.path.abspath(args[0]), args[1]), (os.path.abspath(args[2]), args[3])]
 out = os.path.abspath(args[4])
@@ -18,12 +20,13 @@ stills = [int(x) for x in args[args.index("--stills") + 1].split(",")] if "--sti
 
 
 def mhr_map():
-    j = lambda i: "Hips" if i == 1 else f"joint_{i:03d}"
-    m = {"pelvis": (j(1), "spine_01", j(34)), "spine_01": (j(34), "spine_02", j(35)),
-         "spine_02": (j(35), "spine_03", j(37)), "spine_03": (j(37), "neck_01", j(110)),
-         "neck_01": (j(110), "head", j(113)), "head": (j(113), None, None)}
-    for s, ids in {"l": (74, 75, 76, 78, 2, 3, 4), "r": (38, 39, 40, 42, 18, 19, 20)}.items():
-        cl, ua, la, ha, th, ca, fo = map(j, ids)
+    """Target bone -> (source joint, next target bone, source joint it points at). Names are the MHR file's."""
+    j = lambda std: joint_names.native("mhr", std, "bvh")
+    m = {"pelvis": (j("Hips"), "spine_01", j("Spine1")), "spine_01": (j("Spine1"), "spine_02", j("Spine2")),
+         "spine_02": (j("Spine2"), "spine_03", j("Chest")), "spine_03": (j("Chest"), "neck_01", j("Neck1")),
+         "neck_01": (j("Neck1"), "head", j("Head")), "head": (j("Head"), None, None)}
+    for s, side in {"l": "Left", "r": "Right"}.items():
+        cl, ua, la, ha, th, ca, fo = (j(side + part) for part in ("Shoulder", "Arm", "ForeArm", "Hand", "Leg", "Shin", "Foot"))
         m |= {f"clavicle_{s}": (cl, f"upperarm_{s}", ua), f"upperarm_{s}": (ua, f"lowerarm_{s}", la),
               f"lowerarm_{s}": (la, f"hand_{s}", ha), f"hand_{s}": (ha, None, None),
               f"thigh_{s}": (th, f"calf_{s}", ca), f"calf_{s}": (ca, f"foot_{s}", fo),
@@ -32,15 +35,18 @@ def mhr_map():
 
 
 def cmu_map():
-    m = {"pelvis": ("Hips", "spine_02", "Spine"), "spine_01": ("LowerBack", "spine_02", "Spine"),
-         "spine_02": ("Spine", "spine_03", "Spine1"), "spine_03": ("Spine1", "neck_01", "Neck1"),
-         "neck_01": ("Neck", "head", "Head"), "head": ("Head", None, None)}
-    for s, S in {"l": "Left", "r": "Right"}.items():
-        m |= {f"clavicle_{s}": (S + "Shoulder", f"upperarm_{s}", S + "Arm"),
-              f"upperarm_{s}": (S + "Arm", f"lowerarm_{s}", S + "ForeArm"),
-              f"lowerarm_{s}": (S + "ForeArm", f"hand_{s}", S + "Hand"), f"hand_{s}": (S + "Hand", None, None),
-              f"thigh_{s}": (S + "UpLeg", f"calf_{s}", S + "Leg"), f"calf_{s}": (S + "Leg", f"foot_{s}", S + "Foot"),
-              f"foot_{s}": (S + "Foot", None, None)}
+    """Target bone -> (source joint, next target bone, source joint it points at). Names are CMU's."""
+    j = lambda std: joint_names.native("cmu", std)
+    m = {"pelvis": (j("Hips"), "spine_02", j("Spine2")), "spine_01": (j("Spine1"), "spine_02", j("Spine2")),
+         "spine_02": (j("Spine2"), "spine_03", j("Chest")), "spine_03": (j("Chest"), "neck_01", j("Neck2")),
+         "neck_01": (j("Neck1"), "head", j("Head")), "head": (j("Head"), None, None)}
+    for s, side in {"l": "Left", "r": "Right"}.items():
+        m |= {f"clavicle_{s}": (j(side + "Shoulder"), f"upperarm_{s}", j(side + "Arm")),
+              f"upperarm_{s}": (j(side + "Arm"), f"lowerarm_{s}", j(side + "ForeArm")),
+              f"lowerarm_{s}": (j(side + "ForeArm"), f"hand_{s}", j(side + "Hand")), f"hand_{s}": (j(side + "Hand"), None, None),
+              f"thigh_{s}": (j(side + "Leg"), f"calf_{s}", j(side + "Shin")),
+              f"calf_{s}": (j(side + "Shin"), f"foot_{s}", j(side + "Foot")),
+              f"foot_{s}": (j(side + "Foot"), None, None)}
     return m
 
 
@@ -101,7 +107,7 @@ def dancer(path, kind, x0, rgb):
     low, hips = [], []
     for f in range(f0, f1 + 1):
         sc.frame_set(f)
-        low.append(min(head(n).z for n in feet)); hips.append(head("Hips").copy())
+        low.append(min(head(n).z for n in feet)); hips.append(head(MAP["pelvis"][0]).copy())
     ground = float(np.percentile(low, 5))
 
     macro = T.get_default_macro_info_dict() | dict(gender=.15, age=.5, height=.6, weight=.5, muscle=.6)
@@ -141,7 +147,7 @@ def pose(c, i):
     sc.frame_set(c["f0"] + i)
     S, rig = c["S"], c["rig"]
     W = S.matrix_world.copy()
-    hips = W @ S.pose.bones["Hips"].head
+    hips = W @ S.pose.bones[c["MAP"]["pelvis"][0]].head
     floor = min((W @ S.pose.bones[n].head).z for n in c["feet"]) - c["ground"]
     rig.location = (0, 0, 0)
     for tb in c["order"]:

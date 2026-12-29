@@ -5,7 +5,9 @@
 Use this instead of the BVH ComfyUI writes: as of 0.48.2 that file has a garbled
 rest skeleton (Comfy-Org/ComfyUI#16963). Output is in cm, root `Hips`.
 """
-import bpy, sys
+import bpy, os, sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")))
+from dreamkit import joints as joint_names
 src, dst = sys.argv[-2], sys.argv[-1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -14,14 +16,13 @@ bpy.ops.import_scene.gltf(filepath=src)
 arm = next(o for o in sc.objects if o.type == "ARMATURE")
 for b in arm.data.bones:
     if b.name.startswith("bone_"):
-        i = int(b.name[5:])
-        b.name = "Hips" if i == 1 else "body_world" if i == 0 else f"joint_{i:03d}"
+        b.name = joint_names.mhr_native(joint_names.mhr_index(b.name), "bvh")
 sc.frame_start = int(min(a.frame_range[0] for a in bpy.data.actions))
 sc.frame_end = int(max(a.frame_range[1] for a in bpy.data.actions))
 # A BVH holds bones only, and the body's travel is animated on the armature
 # object. Fold that into the root bone, or the dance happens on a treadmill.
 frames = range(sc.frame_start, sc.frame_end + 1)
-root = arm.pose.bones["body_world"]
+root = arm.pose.bones[joint_names.mhr_native(0, "bvh")]
 world = []
 for f in frames:
     sc.frame_set(f)

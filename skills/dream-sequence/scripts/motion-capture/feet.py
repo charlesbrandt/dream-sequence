@@ -10,16 +10,19 @@ leg takes the rest, blended across the steps in between.
 
 Fixing writes the plants it used to out.plants.json. Pass that file to --measure
 to score any other GLB or BVH of the same clip on the same frames. Needs a level
-floor at z=0, so run after floor.py. Bone numbers are for the 127-bone MHR rig.
+floor at z=0, so run after floor.py. Joint names come from dreamkit/joints.py (MHR rig).
 """
-import bpy, json, math, sys
+import bpy, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")))
+from dreamkit import joints
 a_ = sys.argv[sys.argv.index("--") + 1:]
 src = a_[0]
 measure = a_[a_.index("--measure") + 1] if "--measure" in a_ else None
 dst = None if measure else a_[1]
-LEGS = {"left": (2, 3, 4, 8), "right": (18, 19, 20, 24)}  # thigh, shin, ankle, ball
+LEGS = {side: tuple(joints.mhr_index(f"{side.capitalize()}{part}") for part in ("Leg", "Shin", "Foot", "ToeBase"))
+        for side in ("left", "right")}  # thigh, shin, ankle, ball
 DOWN, SLOW, FAST, MIN_LEN = 0.045, 1.8, 3.2, 6  # m; cm/frame to start, to stay; frames
 TRAVEL = 0.10  # m from where it landed; further than this is a step
 STEP = 6  # frames, at least, between two plants of the same foot
@@ -31,7 +34,7 @@ if is_bvh:
 else:
     bpy.ops.import_scene.gltf(filepath=src)
 arm = next(o for o in sc.objects if o.type == "ARMATURE")
-def B(i): return ("Hips" if i == 1 else "body_world" if i == 0 else f"joint_{i:03d}") if is_bvh else f"bone_{i:03d}"
+def B(i): return joints.mhr_native(i, "bvh" if is_bvh else "glb")
 pb = arm.pose.bones
 acts = bpy.data.actions
 f0 = int(min(a.frame_range[0] for a in acts)); f1 = int(max(a.frame_range[1] for a in acts))
