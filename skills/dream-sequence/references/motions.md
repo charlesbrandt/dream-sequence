@@ -240,6 +240,8 @@ Nothing here is adopted. First look, 2026-12-29, at NVIDIA Kimodo
 
 - It works on the SOMA skeleton. Its BVH import does not read CMU, 100STYLE, ACCAD or our
   captures, so clips must be retargeted first; its model has no fingers.
+- Splicing a generated window back into a capture: pose keyframes hold, but planted feet slide.
+  Pin them with leg IK afterwards, and measure sliding and the seams against the original.
 - Its text encoder builds on Llama 3 8B, which is gated, and needs about 16 GB of memory.
   Motion generation itself peaked near 1.2 GB of GPU memory.
 - One walk with its first and last poses held and no text: keyframes exact after its

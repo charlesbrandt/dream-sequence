@@ -12,10 +12,11 @@ frame, which says who is on screen when. The second runs SAM 3D Body and writes 
 GLB for each slot that was ever filled; ComfyUI reuses the tracking from the first.
 
 Writes outdir/slot-K.glb, outdir/overlay.mp4 and, last, outdir/capture.json.
+Each GLB's limb lengths are held constant over the clip (hold_bone_lengths).
 --purge is a shell command run on exit, with {run} replaced by the run id, to
 delete the footage and results the server keeps.
 """
-import argparse, json, os, struct, subprocess, time, urllib.parse, urllib.request, zlib
+import argparse, json, math, os, statistics, struct, subprocess, time, urllib.parse, urllib.request, zlib
 from pathlib import Path
 
 URL = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
@@ -67,6 +68,78 @@ def png_has_white(data: bytes) -> bool:
             return True
         prev = line
     return False
+
+
+def held_lengths(vectors: list, use=None) -> list:
+    """One bone's per-frame offsets from its parent, each rescaled to the bone's median
+    length. Directions are kept. `use` marks the frames the median is taken from."""
+    lengths = [math.hypot(*v) for v in vectors]
+    pool = [x for x, u in zip(lengths, use) if u] if use and len(use) == len(lengths) else []
+    target = statistics.median(pool or lengths)
+    if target < 1e-6:
+        return list(vectors)
+    return [tuple(c * target / x for c in v) if x > 1e-6 else tuple(v) for v, x in zip(vectors, lengths)]
+
+
+def hold_bone_lengths(path: Path, seen=None) -> dict:
+    """Make every bone of a captured GLB the same length on all frames, in place.
+
+    SAM 3D Body estimates limb lengths frame by frame, so a forearm can shrink to half
+    on a few frames. This rewrites the animated translations of the skin's joints. Left
+    as captured: all rotations, the root joint and its child (the body's own motion),
+    and anything outside the skeleton. `seen` marks the frames the person is on screen.
+    """
+    data = bytearray(Path(path).read_bytes())
+    if data[:4] != b"glTF":
+        raise ValueError(f"not a GLB: {path}")
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + size])
+    binary = 20 + size + 8
+    nodes = doc["nodes"]
+    parent = {c: i for i, node in enumerate(nodes) for c in node.get("children", [])}
+    joints = {j for skin in doc.get("skins", []) for j in skin["joints"]}
+    roots = {j for j in joints if parent.get(j) not in joints}
+    held = joints - roots - {j for j in joints if parent.get(j) in roots}
+    done, bones, worst = set(), 0, 0.0
+    for animation in doc.get("animations", []):
+        for channel in animation["channels"]:
+            target = channel["target"]
+            if target["path"] != "translation" or target.get("node") not in held:
+                continue
+            sampler = animation["samplers"][channel["sampler"]]
+            index = sampler["output"]
+            if index in done:
+                continue
+            done.add(index)
+            acc = doc["accessors"][index]
+            if (sampler.get("interpolation", "LINEAR") == "CUBICSPLINE" or "sparse" in acc
+                    or acc["componentType"] != 5126 or acc["type"] != "VEC3"):
+                raise ValueError(f"unexpected animation layout in {path}")
+            view = doc["bufferViews"][acc["bufferView"]]
+            start = binary + view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            stride = view.get("byteStride") or 12
+            at = [start + i * stride for i in range(acc["count"])]
+            old = [struct.unpack_from("<3f", data, a) for a in at]
+            new = held_lengths(old, seen)
+            for a, v in zip(at, new):
+                struct.pack_into("<3f", data, a, *v)
+            worst = max([worst, *(math.dist(a, b) for a, b in zip(old, new))])
+            bones += 1
+            if "min" in acc or "max" in acc:
+                raise ValueError(f"translation bounds would go stale in {path}")
+    Path(path).write_bytes(data)
+    return {"bones": bones, "largest_move": worst}
+
+
+def fix_lengths(path: Path, seen=None) -> None:
+    """hold_bone_lengths, reported; a surprise in the file must not cost the capture."""
+    try:
+        r = hold_bone_lengths(path, seen)
+    except (ValueError, KeyError, struct.error) as e:
+        print(f"WARNING: {path.name}: limb lengths left as captured ({e})", flush=True)
+        return
+    print(f"{path.name}: held {r['bones']} bone lengths, largest joint move {r['largest_move'] * 100:.1f} cm",
+          flush=True)
 
 
 def upload(path: Path, name: str) -> str:
@@ -201,6 +274,8 @@ def capture(a, prompts: list) -> None:
         if not found:
             raise SystemExit(f"no file from the server for {name}")
         (a.out / name).write_bytes(fetch(found[0]))
+    for k, seen in presence.items():
+        fix_lengths(a.out / f"slot-{k}.glb", seen)
     (a.out / "capture.json").write_text(json.dumps(
         {"fps": 30, "fov": a.fov, "hands": a.hands,
          "slots": {str(k): [int(v) for v in seen] for k, seen in presence.items()}}))

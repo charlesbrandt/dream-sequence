@@ -139,6 +139,17 @@ $B $S/feet.py          -- clip-4.bvh --measure clip-4.plants.json   # score the 
 Then `~/dreams/toolkit/motion_classify.py clip-4.bvh` proposes the card's action,
 direction and phase (see `motions.md`).
 
+Both capture scripts hold every bone of the downloaded GLB at its median length for the
+clip (`capture.py:hold_bone_lengths`); rotations and the root and hip motion stay as
+estimated. It comes before every other step, so `feet.py` pins feet on the final legs.
+For a GLB captured earlier, call that function on a copy and rerun the steps after it.
+`mocap.py` does not redo a finished capture by itself, so delete its `capture.json` to
+get one again. `mocap.py` copies only `capture.py` to the render host, so code that a queued
+capture needs has to live in that file. The overlay video and ComfyUI's own BVH still show the lengths as
+estimated. `merge.py` joins clips that each have their own median, so lengths can differ
+between the joined pieces. On the first clip the refit camera tilt moved by under 3
+degrees with the lengths held: look at the levelled result, not only the foot numbers.
+
 The order matters. `contact.py` assumes the camera looks along +Y, so it comes before
 `floor.py` rotates the motion. `feet.py` comes after `ground.py`, because a hovering
 foot is never detected as planted.
@@ -160,6 +171,7 @@ before showing the render.
 | Body leans; sinks as it walks toward camera | phone tilted down (24 degrees here) | `floor.py` |
 | One foot hovers, and which way flips when they turn around | sloping ground (8 degrees here) | `ground.py` |
 | Planted feet skate | per-frame depth noise | `feet.py` |
+| An arm shrinks or stretches on a few frames (a forearm to half its length) | the body model estimates limb lengths frame by frame | `capture.py` and `sam3d.py` hold them on download |
 | Fine as a GLB, dances on a treadmill as a BVH | travel is animated on the armature object, BVH stores bones only | `to_bvh.py` folds it in |
 | Fine in playback, explodes when retargeted | ComfyUI's own BVH has a garbled rest skeleton | never ship it; use `to_bvh.py` |
 | Bones twice as long in a script of ours, fine in Blender | our BVHs have position channels on every joint, and they are absolute: they replace the `OFFSET`, they do not add to it | read them with `dreamkit/motion_measure.py:read_bvh` and `positions` |

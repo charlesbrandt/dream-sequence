@@ -8,11 +8,14 @@ and SAM 3D Body models; see the checkpoint names in the workflow below.
 Writes <name>.bvh, <name>.glb (skinned MHR body) and <name>-overlay.mp4 to --out,
 relative to where you run it. Feed it a constant-30fps, upright proxy of the footage.
 The uploaded copy stays in ComfyUI's input folder; remove it when done.
+The GLB's limb lengths are held constant over the clip; the overlay shows them as
+estimated. The BVH is the server's own file (use to_bvh.py on the GLB instead).
 """
 import argparse, json, subprocess, time, urllib.parse, urllib.request
 from pathlib import Path
 
 import os
+from capture import fix_lengths
 URL = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
 ap = argparse.ArgumentParser()
 ap.add_argument("video", type=Path)
@@ -105,4 +108,6 @@ for node, o in job["outputs"].items():
     q = urllib.parse.urlencode({"filename": f["filename"], "subfolder": f.get("subfolder", ""),
                                 "type": f.get("type", "output")})
     urllib.request.urlretrieve(f"{URL}/view?{q}", out / want[node])
+    if want[node].endswith(".glb"):
+        fix_lengths(out / want[node])
     print(out / want[node], f"(server: {f['filename']})")
