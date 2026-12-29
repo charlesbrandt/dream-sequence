@@ -399,6 +399,16 @@ whose quotation is found, and writes `outline.md`, a who's-who and `review.md`. 
 range, what to ask); keep it in the work's folder. It uses the Claude subscription, so a long book is a real share of
 a usage window.
 
+- A check by the model that wrote the draft finds little (nothing in 12 of 15 books of one poem). A clean `review.md`
+  is not proof; spot-check entries against the source.
+- Characters who share a name need telling apart in the who's-who (`overview.py` merges them in a separate pass).
+  Read the entries for the names you know are doubled.
+- A work in several volumes: join them, unmodified and in order, into one more file under `source/`, so the outline has
+  one set of line numbers. Say so in `sources.md`.
+- Before counting a draft's odd phrase as the model's error, read the source line: editions carry misprints and
+  ambiguous sentences.
+- A folder with no frames still gets a page: `dreamkit.indexpage.build(Path(<folder>))`.
+
 **For trials, a local model** can draft a single tale without a long assistant session:
 
 ```bash
