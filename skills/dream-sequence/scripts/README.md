@@ -14,3 +14,4 @@ each file.
 | `keyframes/paste_region.py` | keep only the edited part of an edited still | Pillow | the box |
 | `picture-book/build.py` | a readable book page from a project's stills and captions | nothing | model names, the page styling |
 | `outline/outline.py` | a draft story outline and who's-who from a text, with checks, for the render page | an OpenAI-compatible model server | the prompts |
+| `outline/overview.py` | top-level overview of a long book: draft, check against the text, correct (headless Claude Code) | the `claude` CLI | the model, the prompts |

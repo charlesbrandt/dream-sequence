@@ -389,7 +389,17 @@ The `## Who's who` section of `about.md` is its glossary, one bullet per charact
 (`- **The reed**, who says... <!-- also: reeds -->`). Names in the outline show their entry on hover or tap. Matching
 is case-sensitive, a leading "The" is optional, and `also:` adds other wordings.
 
-**Draft it with a local model**, so this does not depend on a long assistant session:
+**Write the first summary with the strongest model available.** Its errors carry into everything built on it. In a
+22-scene comparison (2026-12-28) the two larger Claude models made almost no major errors; a 35B local model and a
+small hosted one made several, including reporting or garbling a character's lie.
+
+**A long book: top-level overview first.** `scripts/outline/overview.py --plan plan.json --out <workdir>` drafts from
+headless Claude Code (Opus by default), checks each chunk against its text in a second pass, applies the findings
+whose quotation is found, and writes `outline.md`, a who's-who and `review.md`. The plan names the chunks (file, line
+range, what to ask); keep it in the work's folder. It uses the Claude subscription, so a long book is a real share of
+a usage window.
+
+**For trials, a local model** can draft a single tale without a long assistant session:
 
 ```bash
 scripts/outline/outline.py --source <project>/source/book.txt --source-as source/book.txt \
