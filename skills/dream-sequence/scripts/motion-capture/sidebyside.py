@@ -19,6 +19,12 @@ out = os.path.abspath(args[4])
 stills = [int(x) for x in args[args.index("--stills") + 1].split(",")] if "--stills" in args else None
 
 
+# Both skeletons rest upright, but place their spine joints differently (MHR's pelvis segment rests 28 degrees
+# further back than MPFB's, its upper chest 26 further forward). Pointing these bones where the source's point
+# bends the body into a hump; they copy the source's turn from rest instead.
+UPRIGHT = {"pelvis", "spine_01", "spine_02", "spine_03", "neck_01"}
+
+
 def mhr_map():
     """Target bone -> (source joint, next target bone, source joint it points at). Names are the MHR file's."""
     j = lambda std: joint_names.native("mhr", std, "bvh")
@@ -125,7 +131,7 @@ def dancer(path, kind, x0, rgb):
     fix, aligned = {}, {}
     for tb, (sb, tc, sch) in MAP.items():
         align = Matrix.Identity(3)
-        if tc:
+        if tc and not (kind == "mhr" and tb in UPRIGHT):
             align = (d[tc].head_local - d[tb].head_local).rotation_difference(SW @ (rest(sch) - rest(sb))).to_matrix()
         elif tb.startswith("hand_"):
             align = aligned["lowerarm_" + tb[-1]]

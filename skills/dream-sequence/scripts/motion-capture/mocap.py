@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A video of people in, one motion file per person out.
 
-    mocap.py run <video> <outdir> [--people 4] [--fov DEG] [--hands] [--keep-height] [--pitch DEG]
+    mocap.py run <video> <outdir> [--people 4] [--fov DEG] [--no-hands] [--keep-height] [--pitch DEG]
                                   [--no-feet] [--submit]
 
 Writes outdir/person-NN.bvh and .glb (one per person, in one shared space, floor
@@ -127,6 +127,23 @@ def blender(script: str, *args, factory=True) -> None:
     sh(cmd)
 
 
+def identify(video_digest, people: int, fov: float, hands: bool | None, finished: str | None) -> tuple[list, str]:
+    """capture.py's options and the id they give this video.
+
+    Fingers are captured unless --no-hands. When neither --hands nor --no-hands is given, a finished
+    capture made without them is reused: a rerun (to change --pitch, say) must not capture again.
+    """
+    def one(with_hands: bool):
+        extra = ["--people", str(people), "--fov", f"{fov:.2f}"] + (["--hands"] if with_hands else [])
+        digest = video_digest.copy()
+        digest.update(" ".join(extra).encode())
+        return extra, digest.hexdigest()[:12]
+
+    if hands is None and finished == one(False)[1]:
+        return one(False)
+    return one(hands is not False)
+
+
 def run(a) -> None:
     video, out = a.video.resolve(), a.outdir.resolve()
     if not video.is_file():
@@ -153,11 +170,10 @@ def run(a) -> None:
     if not a.fov:
         w, h = probe(video)
         print(f"assuming a phone camera: vertical field of view {fov:.1f} deg ({w}x{h}); set --fov if known")
-    extra = ["--people", str(a.people), "--fov", f"{fov:.2f}"] + (["--hands"] if a.hands else [])
-    digest.update(" ".join(extra).encode())
-    run_id = digest.hexdigest()[:12]
     stamp = cap / "run-id"
-    done = (cap / "capture.json").is_file() and stamp.is_file() and stamp.read_text() == run_id
+    finished = stamp.read_text() if (cap / "capture.json").is_file() and stamp.is_file() else None
+    extra, run_id = identify(digest, a.people, fov, a.hands, finished)
+    done = finished == run_id
     if not done:
         (cap / "capture.json").unlink(missing_ok=True)
         make_proxy(video, proxy)
@@ -199,7 +215,8 @@ def main() -> None:
     r.add_argument("outdir", type=Path)
     r.add_argument("--people", type=int, default=4, choices=range(1, 17), metavar="1-16")
     r.add_argument("--fov", type=float, default=0.0, help="vertical field of view of the video, degrees")
-    r.add_argument("--hands", action="store_true", help="finger refinement (needs a patched server)")
+    r.add_argument("--hands", action=argparse.BooleanOptionalAction,
+                   help="finger refinement, on by default (stock ComfyUI needs a patch: Comfy-Org/ComfyUI#16963)")
     r.add_argument("--pitch", type=float, help="camera tilt, degrees downward, if known; else fitted")
     r.add_argument("--keep-height", action="store_true", help="keep jumps and stairs; no drift removal")
     r.add_argument("--no-feet", action="store_true", help="do not pin planted feet")

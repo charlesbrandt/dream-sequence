@@ -22,8 +22,8 @@ ap.add_argument("video", type=Path)
 ap.add_argument("name")
 ap.add_argument("--fov", type=float, default=69.0, help="vertical FoV, degrees")
 ap.add_argument("--frames", type=int, default=0, help="only the first N frames")
-ap.add_argument("--hands", action="store_true",
-                help="finger refinement; fails on stock ComfyUI 0.48.2 (fp32/fp16 mismatch)")
+ap.add_argument("--hands", action=argparse.BooleanOptionalAction, default=True,
+                help="finger refinement, on by default; stock ComfyUI needs a patch (Comfy-Org/ComfyUI#16963)")
 ap.add_argument("--out", type=Path, default=Path("renders/capture"))
 a = ap.parse_args()
 out = a.out

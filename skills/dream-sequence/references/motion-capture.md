@@ -81,7 +81,8 @@ copy, under `~/.cache/dreams-mocap/` on the capture host.
 After `split.py --max`, give every piece the same `--pitch` (a rerun reuses the
 capture; `$M/tilt.py renders/mocap/shot-???` suggests one from all of them), then `$M/merge.py renders/mocap/merged renders/mocap/shot-???`. It
 matches people across each join and writes one BVH each (`--one-person` if there
-is only one). Check that no piece is
+is only one; it then ignores a stand-in track that teleports, and leaves a join
+of over 0.75 m unblended, with a warning). Check that no piece is
 missing, or everything after it lands early. A short junk track in a piece can
 skew everyone's depth in it (`depth_scale` far from 1 in `motions.json`), which
 shows as a large "hips apart" figure at the join.
@@ -121,9 +122,9 @@ S=~/dreams/toolkit/skills/dream-sequence/scripts/motion-capture   # wherever thi
 ffmpeg -i renders/source/clip.mp4 -an -map_metadata -1 -vf "fps=30,scale=540:960" \
   -c:v libx264 -crf 17 -pix_fmt yuv420p renders/source/clip-540.mp4
 
-# capture on a ComfyUI server (export COMFY_URL if it is not local). Try --frames 60 first. --hands needs the patched server, below
+# capture on a ComfyUI server (export COMFY_URL if it is not local). Try --frames 60 first. Fingers are captured by default, which needs the patched server below (else --no-hands)
 $S/sam3d.py renders/source/clip-540.mp4 clip --frames 60
-$S/sam3d.py renders/source/clip-540.mp4 clip --hands
+$S/sam3d.py renders/source/clip-540.mp4 clip
 
 cd renders/capture
 B="systemd-run --user --scope -q -p MemoryMax=10G blender --background --factory-startup --python-exit-code 1 --python"
@@ -194,17 +195,22 @@ before showing the render.
 - **The owner judges motion**, and catches things the numbers were not asked about.
   Card stays `wip` until they say otherwise.
 
-## Finger refinement on a patched server
+## Finger refinement needs a patched server
 
-`--hands` crashes on stock ComfyUI 0.48.2 (`mat1 and mat2 ... Float and Half`,
-Comfy-Org/ComfyUI#16963). Check whether that issue is fixed first. If not, run a
-throwaway server with the one line changed; the main one is not touched (general
-recipe: your ComfyUI notes):
+`--hands` crashes on stock ComfyUI (`mat1 and mat2 ... Float and Half`,
+Comfy-Org/ComfyUI#16963; still open at v0.50.0, checked 2026-12-29). Patch the server with
+this one-line cast, or pass `--no-hands`:
 
-- file: `/app/ComfyUI/comfy/ldm/sam3d_body/model/model.py`
+- file: `comfy/ldm/sam3d_body/model/model.py`
 - line 393: `prev_to_token(prev_estimate)` becomes
   `prev_to_token(prev_estimate.to(image_embeddings.dtype))`
-- then `COMFY_URL=http://127.0.0.1:<tunnelled port> $S/sam3d.py ... --hands`
+- in a container, make it a build step that fails if the line has moved, so a rebuild
+  keeps it (general recipe: your ComfyUI notes). Drop it once upstream is fixed.
+
+On a 60-frame open clay clip with two people, a whole run took 35-40 s without fingers and
+45 s with them. They are on by default all the same, because adding them later means
+capturing again from the start. `mocap.py` reuses an older finger-less capture on a rerun
+unless `--hands` is given.
 
 ## Housekeeping
 
@@ -237,6 +243,12 @@ in any file, and the scripts that used to hard-code numbers (`feet.py`, `fingers
   not the names against the data.
 - Only labels: nothing imports Kimodo or SOMA. The reference data was read from the public
   repositories as text (`kimodo/skeleton/definitions.py` and its T-pose BVH), 2026-12-29.
+
+## Retargeting the spine
+
+On MPFB bodies the pelvis, spine and neck copy the capture's turn from rest; limbs are aimed along the
+capture's segments. Aiming the spine too gave a humped, arched back (fixed 2026-12-29). Check a new body or
+skeleton by rendering it side-on beside the captured mesh. `sidebyside.py`'s CMU map has not been checked for this.
 
 ## Not done yet
 

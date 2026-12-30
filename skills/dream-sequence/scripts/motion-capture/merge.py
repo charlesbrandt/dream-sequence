@@ -18,7 +18,10 @@ Writes BVH only.
 
 --one-person is for footage with only one person in it: every track in every
 piece is taken to be them. Where tracks overlap, the longest one wins, and
-tracks under two seconds are dropped if there is a longer one.
+tracks under two seconds are dropped if there is a longer one. A track that
+would fill in for the longest one but teleports (a false or background figure)
+is ignored for that stretch. Where a piece starts too far from where the last
+one ended, nothing is blended: the jump stays, and motions.json warns of it.
 
 --split ends one BVH and starts the next at that time in the whole video, for a
 cut in the footage: person-NN-part1.bvh, -part2.bvh, and so on.
@@ -34,6 +37,7 @@ from dreamkit.motion_measure import read_bvh  # noqa: E402
 NEAR = 15          # frames: "present at the join" means seen this close to it
 BLEND = 15         # frames on each side that absorb the step
 MAX_STEP_CM = 75   # further apart than this at a join is not the same person
+JUMP_CM = 40       # hips moving this far in one frame is a tracking fault, not motion
 SHORT = 60         # frames; --one-person drops tracks shorter than this
 
 
@@ -153,6 +157,10 @@ def load(folder: Path) -> dict:
                 warnings=scene["warnings"], people=people)
 
 
+def hips(joints, data, frame: int) -> np.ndarray:
+    return pose(joints, data, frame)[1 if len(joints) > 1 else 0]  # joint 0 is the body's world transform in our files
+
+
 def one_person(piece: dict) -> None:
     """Combine a piece's tracks into one person. Edits the piece in place."""
     def seen(name):
@@ -167,6 +175,17 @@ def one_person(piece: dict) -> None:
         for lo, hi in piece["people"][name]["present"]:
             span = owner[lo:hi + 1]
             span[span < 0] = k
+    base = piece["people"][names[0]]
+    edges = [0, *(np.flatnonzero(np.diff(owner)) + 1), len(owner)]
+    for lo, hi in zip(edges, edges[1:]):
+        k = owner[lo]
+        if k <= 0:  # nobody, or the longest track
+            continue
+        path = np.array([hips(base["joints"], piece["people"][names[k]]["data"], f) for f in range(lo, hi)])
+        steps = np.linalg.norm(np.diff(path, axis=0), axis=1)
+        if steps.max(initial=0) > JUMP_CM:
+            print(f"{piece['name']}: ignoring {names[k]} in frames {lo}-{hi - 1}, it jumps {steps.max():.0f} cm in one frame")
+            owner[lo:hi] = -1
     known = np.flatnonzero(owner >= 0)
     ranges = []
     for i in known:
@@ -176,14 +195,13 @@ def one_person(piece: dict) -> None:
             ranges.append([int(i), int(i)])
     # a gap keeps the track seen before it (the first one, at the start)
     owner = owner[known[np.maximum(np.searchsorted(known, np.arange(len(owner)), "right") - 1, 0)]]
-    base = piece["people"][names[0]]
     data = np.empty_like(base["data"])
     cuts = [0, *(np.flatnonzero(np.diff(owner)) + 1), len(owner)]
     for lo, hi in zip(cuts, cuts[1:]):
         data[lo:hi] = piece["people"][names[owner[lo]]]["data"][lo:hi]
     for before, cut, after in zip(cuts, cuts[1:], cuts[2:]):
-        hips = [pose(base["joints"], data, f)[min(1, len(base["joints"]) - 1)] for f in (cut - 1, cut)]
-        print(f"{piece['name']}: track changes at frame {cut}, hips {np.linalg.norm(hips[1] - hips[0]):.0f} cm apart")
+        apart = np.linalg.norm(hips(base["joints"], data, cut) - hips(base["joints"], data, cut - 1))
+        print(f"{piece['name']}: track changes at frame {cut}, hips {apart:.0f} cm apart")
         join(base["joints"], data[before:cut], data[cut:after])
     piece["people"] = {"person-01": dict(base, data=data, present=ranges)}
 
@@ -200,9 +218,9 @@ def match(tracks: list, piece: dict, start: int) -> dict:
                 continue
             seg = track["segments"][-1]
             old = pose(p["joints"], seg["data"], -1)
-            hips = 1 if len(new) > 1 else 0  # joint 0 is the body's world transform in our files
-            apart = np.linalg.norm(new[hips] - old[hips])
-            posed = np.linalg.norm((new - new[hips]) - (old - old[hips]), axis=1).mean()
+            root = 1 if len(new) > 1 else 0
+            apart = np.linalg.norm(new[root] - old[root])
+            posed = np.linalg.norm((new - new[root]) - (old - old[root]), axis=1).mean()
             if apart <= MAX_STEP_CM:
                 found.append((apart + posed, name, i, apart, posed))
     links = {}
@@ -221,13 +239,20 @@ def merge(folders: list, out: Path, same: dict, single: bool = False, splits: tu
         listed = ", ".join(f"{p['name']} {p['pitch']}" for p in pieces)
         raise SystemExit(f"the pieces were levelled with different camera tilts ({listed}).\n"
                          "Rerun mocap.py on each with the same --pitch, then merge.")
-    tracks, owner, start = [], {}, 0
+    tracks, owner, start, jumps = [], {}, 0, []
     for piece in pieces:
         if single:
             one_person(piece)
         links = match(tracks, piece, start)
-        if single and tracks and piece["people"] and not links:
-            print(f"join at frame {start}: WARNING: {piece['name']} is not near where the last piece ended")
+        far = False
+        if single and tracks and piece["people"]:
+            p, last = piece["people"]["person-01"], tracks[0]["segments"][-1]["data"]
+            apart = np.linalg.norm(hips(p["joints"], p["data"], 0) - hips(p["joints"], last, len(last) - 1))
+            far = apart > MAX_STEP_CM
+            if far:
+                jumps.append(f"{piece['name']}: starts {apart:.0f} cm from where the last piece ended "
+                             f"(frame {start}); not blended")
+                print(f"join at frame {start}: WARNING: {jumps[-1]}")
             links = {"person-01": 0}
         for name, p in piece["people"].items():
             key = f"{piece['name']}:{name}"
@@ -246,8 +271,9 @@ def merge(folders: list, out: Path, same: dict, single: bool = False, splits: tu
                 raise SystemExit(f"{key}: different skeleton from the earlier pieces")
             data = p["data"].copy()
             last = track["segments"][-1] if track["segments"] else None
-            if (last and last["end"] == start and present(track["present"], start - NEAR, start)
-                    and present(p["present"], 0, NEAR)):
+            # with one person, a held pose close by is blended into as well
+            if (last and last["end"] == start and present(p["present"], 0, NEAR) and not far
+                    and (single or present(track["present"], start - NEAR, start))):
                 join(track["joints"], last["data"], data)
             track["segments"].append(dict(start=start, end=start + piece["frames"], data=data))
             track["present"] += [[lo + start, hi + start] for lo, hi in p["present"]]
@@ -287,7 +313,7 @@ def merge(folders: list, out: Path, same: dict, single: bool = False, splits: tu
             (out / files[-1]).write_text(
                 f"{track['head']}MOTION\nFrames: {hi - lo}\nFrame Time: {track['dt']:.6f}\n{rows}\n")
         report.append(dict(name=name, present=ranges, sources=track["sources"], files=files))
-    warnings = [f"{p['name']}: {w}" for p in pieces for w in p["warnings"]]
+    warnings = [f"{p['name']}: {w}" for p in pieces for w in p["warnings"]] + jumps
     (out / "motions.json").write_text(json.dumps(
         dict(fps=30, frames=start, part_starts=cuts[:-1], camera_pitch_deg=pitches[0], people=report, warnings=warnings), indent=1))
     print(f"{sum(len(p['files']) for p in report)} motion file(s), {start} frames, in {out}")

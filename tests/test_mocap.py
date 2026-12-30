@@ -1,6 +1,7 @@
 """The parts of the video-to-motion pipeline that need no GPU and no Blender."""
 
 import copy
+import hashlib
 import shutil
 import struct
 import subprocess
@@ -126,6 +127,20 @@ class Scoring(unittest.TestCase):
         report = score.score(copy.deepcopy(truth)[:1], truth)
         self.assertEqual(report["people_missing"], 1)
         self.assertTrue(score.failures(report))
+
+
+class Hands(unittest.TestCase):
+    def ident(self, hands, finished=None):
+        return mocap.identify(hashlib.sha256(b"video"), 4, 69.0, hands, finished)
+
+    def test_fingers_are_captured_unless_refused(self):
+        self.assertIn("--hands", self.ident(None)[0])
+        self.assertNotIn("--hands", self.ident(False)[0])
+
+    def test_a_rerun_reuses_a_finger_less_capture_unless_asked(self):
+        old = self.ident(False)[1]
+        self.assertEqual(self.ident(None, old)[1], old)
+        self.assertNotEqual(self.ident(True, old)[1], old)
 
 
 if __name__ == "__main__":

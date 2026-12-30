@@ -97,6 +97,29 @@ class Merge(unittest.TestCase):
         self.assertEqual([p["present"] for p in out["people"]], [[[0, 99]]])
         np.testing.assert_allclose(self.read(1), motion(range(100)), atol=1e-2)
 
+    def test_one_person_ignores_a_stand_in_that_teleports(self):
+        noise = motion(range(100), 30)
+        noise[80:, 0] += 400
+        a = piece(self.root, "a", [motion(range(100)), noise])
+        meta = json.loads((a / "motions.json").read_text())
+        meta["people"][0]["present"] = [[0, 69]]
+        meta["people"][1]["present"] = [[35, 99]]
+        (a / "motions.json").write_text(json.dumps(meta))
+        with contextlib.redirect_stdout(io.StringIO()):
+            merge.merge([a], self.root / "out", {}, True)
+        out = json.loads((self.root / "out/motions.json").read_text())
+        self.assertEqual(out["people"][0]["present"], [[0, 69]])
+        np.testing.assert_allclose(self.read(1), motion(range(100)), atol=1e-2)  # none of the stand-in
+
+    def test_one_person_far_join_is_not_blended(self):
+        a = piece(self.root, "a", [motion(range(40))])
+        b = piece(self.root, "b", [motion(range(40, 80), 500)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            merge.merge([a, b], self.root / "out", {}, True)
+        np.testing.assert_allclose(self.read(1), np.concatenate([motion(range(40)), motion(range(40, 80), 500)]),
+                                   atol=1e-2)
+        self.assertIn("not blended", json.loads((self.root / "out/motions.json").read_text())["warnings"][0])
+
     def test_split_at_a_cut(self):
         a = piece(self.root, "a", [motion(range(60))])
         with contextlib.redirect_stdout(io.StringIO()):

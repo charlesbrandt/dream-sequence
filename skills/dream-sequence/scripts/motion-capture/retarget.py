@@ -47,6 +47,11 @@ for s_, side in {"l": "Left", "r": "Right"}.items():
             f"lowerarm_{s_}": (la, f"hand_{s_}", ha),
             f"thigh_{s_}": (th, f"calf_{s_}", ca), f"calf_{s_}": (ca, f"foot_{s_}", fo), f"foot_{s_}": (fo, None, None)}
 
+# Both skeletons rest upright, but place their spine joints differently (MHR's pelvis segment rests 28 degrees
+# further back than MPFB's, its upper chest 26 further forward). Pointing these bones where the source's point
+# bends the body into a hump; they copy the source's turn from rest instead.
+UPRIGHT = {"pelvis", "spine_01", "spine_02", "spine_03", "neck_01"}
+
 def material(obj, rgb):
     m = bpy.data.materials.new("clay"); m.use_nodes = True
     m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb, 1)
@@ -74,7 +79,7 @@ for n, (name, rig, mesh) in enumerate(targets):
     for tb, (si, tc, sch) in MAP.items():
         rest_s = SW @ S.data.bones[B(si)].matrix_local.to_3x3()
         align = Matrix.Identity(3)
-        if tc:
+        if tc and tb not in UPRIGHT:
             tdir = d[tc].head_local - d[tb].head_local
             sdir = SW @ (shead(sch) - shead(si))
             align = tdir.rotation_difference(sdir).to_matrix()
