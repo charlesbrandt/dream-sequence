@@ -22,4 +22,5 @@ Licence read from the author's page and the Zenodo record (8127870), 2026-12-15.
 Search the clips with `toolkit/motion_library.py <words> --source 100style`.
 
 Tried 2026-12-27: neutral and angry forward walks on MPFB bodies. Start past the
-opening T-pose. The head at zero rotation looks down: raise neck 8 and head 17 degrees.
+opening T-pose. The head and neck at zero rotation look down: raise neck 27 and head 21 degrees
+(`RAISE` in mpfb_motion.py, retuned 2026-12-31; it was neck 8 and head 17).

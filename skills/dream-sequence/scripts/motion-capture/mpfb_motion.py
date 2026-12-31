@@ -54,9 +54,11 @@ SKELETONS = {
 }
 
 
-# 100STYLE's head at zero rotation is not level. Degrees to raise it, set so that
-# the Neutral_FW walk looks a few degrees below the horizon (one skeleton for all).
-RAISE = {"100style": {"neck_01": 8, "head": 17}}
+# 100STYLE's head and neck at zero rotation are not level. Degrees to raise each, one constant for the
+# library's one skeleton. The head is raised to put the Neutral_FW walk's face about 4 degrees below
+# level; the neck is raised so it keeps about half its forward bend over the chest (about 10 of the
+# source's 19 degrees), which leaves the head to hold the rest.
+RAISE = {"100style": {"neck_01": 27, "head": 21}}
 
 
 # The capture skeletons and MPFB both rest upright, but place their spine joints differently (the video body's

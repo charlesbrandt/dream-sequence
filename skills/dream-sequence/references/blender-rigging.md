@@ -169,11 +169,15 @@ From retargeting BVH files (2026-12-15, worked example `sidebyside.py` in that f
 - **Do not aim a bone at a child with zero offset** (CMU's `Neck` from `Spine1`, and
   `LowerBack` from `Hips`). A map that did so folded the body over (91 degrees of hip
   error) on the first CMU walk.
-- **100STYLE's head at zero rotation is not level either**, and each clip opens on a
+- **100STYLE's head and neck at zero rotation are not level either**, and each clip opens on a
   T-pose (start a few seconds in, or use `Frame_Cuts.csv`). Its T-pose head reads
-  35-50 degrees down, too uneven to calibrate from. Raising neck 8 and head 17 degrees,
-  one constant for the library's one skeleton, puts the neutral walk at 7 degrees below
-  level; the angry walk stays at 27, which is the performance (2026-12-27).
+  35-50 degrees down, too uneven to calibrate from. Raising neck 27 and head 21 degrees,
+  one constant for the library's one skeleton, puts the neutral walk's face 4 degrees below
+  level with the neck about 10 degrees over the chest (the source's 19). The old 8 and 17
+  put the face 8 below with the neck 30 over the chest, so the head was dropped onto a
+  kinked neck (2026-12-31). Deliberately down or up styles keep their direction.
+  Measure over the whole clip: the same settings read 29 degrees down over the first 3 seconds
+  and 8 over the whole walk.
 - **Print facing error against the source, and look at a face crop.** Both bugs
   above were in renders that looked roughly fine as small stills.
 
