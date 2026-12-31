@@ -247,8 +247,9 @@ in any file, and the scripts that used to hard-code numbers (`feet.py`, `fingers
 ## Retargeting the spine
 
 On MPFB bodies the pelvis, spine and neck copy the capture's turn from rest; limbs are aimed along the
-capture's segments. Aiming the spine too gave a humped, arched back (fixed 2026-12-29). Check a new body or
-skeleton by rendering it side-on beside the captured mesh. `sidebyside.py`'s CMU map has not been checked for this.
+capture's segments. Aiming the spine too gave a humped, arched back (fixed 2026-12-29; `synth.py` and CMU's neck
+on 2026-12-31). All of it is in `../scripts/motion-capture/mpfb_motion.py`: fix it there and run
+`tests/test_retarget_spine.py`. Check a new body or skeleton by rendering it side-on beside the captured mesh.
 
 ## Not done yet
 
