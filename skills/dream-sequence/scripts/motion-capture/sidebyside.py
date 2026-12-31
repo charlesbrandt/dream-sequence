@@ -131,7 +131,7 @@ def dancer(path, kind, x0, rgb):
     fix, aligned = {}, {}
     for tb, (sb, tc, sch) in MAP.items():
         align = Matrix.Identity(3)
-        if tc and not (kind == "mhr" and tb in UPRIGHT):
+        if tc and tb not in UPRIGHT:
             align = (d[tc].head_local - d[tb].head_local).rotation_difference(SW @ (rest(sch) - rest(sb))).to_matrix()
         elif tb.startswith("hand_"):
             align = aligned["lowerarm_" + tb[-1]]
