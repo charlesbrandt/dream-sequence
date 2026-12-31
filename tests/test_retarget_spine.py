@@ -1,4 +1,4 @@
-"""sidebyside.py and retarget.py keep an MPFB body's own spine shape. Made-up skeleton, no footage.
+"""Every way of putting a capture on an MPFB body keeps the body's own spine shape. Made-up skeletons, no footage.
 
 Needs Blender with the MPFB extension; skipped without them.
 """
@@ -6,6 +6,7 @@ import json, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
 HELPER = Path(__file__).with_name("blender_retarget_spine.py")
+TOOLS = ("sidebyside", "retarget", "apply_bvh", "synth", "sidebyside-cmu")
 
 
 class Spine(unittest.TestCase):
@@ -24,14 +25,14 @@ class Spine(unittest.TestCase):
         cls.results = {r["tool"]: r for r in found}
 
     def test_upright_source_leaves_the_body_as_it_rests(self):
-        for tool in ("sidebyside", "retarget"):
+        for tool in TOOLS:
             with self.subTest(tool):
                 r = self.results[tool]
                 for rest, posed in zip(r["rest"], r["straight"]):
                     self.assertAlmostEqual(posed, rest, delta=1.5)
 
     def test_a_bend_arrives_as_the_same_bend(self):
-        for tool in ("sidebyside", "retarget"):
+        for tool in TOOLS:
             with self.subTest(tool):
                 r = self.results[tool]
                 turned = [b - a for a, b in zip(r["straight"], r["bent"])]

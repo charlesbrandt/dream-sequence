@@ -12,6 +12,8 @@ Writes outdir/frames/NNNN.png and outdir/truth.json.
 import addon_utils, bpy, importlib, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mpfb_motion
 
 args = sys.argv[sys.argv.index("--") + 1:]
 
@@ -33,20 +35,7 @@ for i, a in enumerate(args):
         hide[int(who) - 1] = [round(float(x) * 30) for x in span.split("-")]
 
 
-def cmu_map():
-    m = {"pelvis": ("Hips", "spine_02", "Spine"), "spine_01": ("LowerBack", "spine_02", "Spine"),
-         "spine_02": ("Spine", "spine_03", "Spine1"), "spine_03": ("Spine1", "neck_01", "Neck1"),
-         "neck_01": ("Neck", "head", "Head"), "head": ("Head", None, None)}
-    for s, S in {"l": "Left", "r": "Right"}.items():
-        m |= {f"clavicle_{s}": (S + "Shoulder", f"upperarm_{s}", S + "Arm"),
-              f"upperarm_{s}": (S + "Arm", f"lowerarm_{s}", S + "ForeArm"),
-              f"lowerarm_{s}": (S + "ForeArm", f"hand_{s}", S + "Hand"), f"hand_{s}": (S + "Hand", None, None),
-              f"thigh_{s}": (S + "UpLeg", f"calf_{s}", S + "Leg"), f"calf_{s}": (S + "Leg", f"foot_{s}", S + "Foot"),
-              f"foot_{s}": (S + "Foot", None, None)}
-    return m
-
-
-MAP = cmu_map()
+MAP = mpfb_motion.SKELETONS["cmu"]
 # truth joint -> MPFB bone whose head is that joint
 JOINTS = {"pelvis": "pelvis", "neck": "neck_01", "head": "head"}
 for s in "lr":
@@ -95,15 +84,8 @@ def load(index, path):
         sc.frame_set(f)
         low.append(min(head(n).z for n in feet))
         hips.append(head("Hips").copy())
-    # calibrate with the source's rest pose facing the way MPFB's does
-    M0 = S.matrix_world.to_3x3().normalized()
-    rl = M0 @ (S.data.bones["LeftUpLeg"].head_local - S.data.bones["RightUpLeg"].head_local)
-    SW = Matrix.Rotation(-math.atan2(rl.y, rl.x), 3, "Z") @ M0
-    sc.frame_set(int(a0))  # CMU's head looks down at zero rotation; its T-pose is "straight ahead"
-    tl = head("LeftUpLeg") - head("RightUpLeg")
-    turn = Matrix.Rotation(-math.atan2(tl.y, tl.x), 3, "Z")
-    level = {tb: turn @ (S.matrix_world @ S.pose.bones[MAP[tb][0]].matrix).to_3x3().normalized()
-             for tb in ("neck_01", "head")}
+    SW = mpfb_motion.facing(S, MAP["thigh_l"][0], MAP["thigh_r"][0])
+    level = mpfb_motion.tpose_level(S, MAP, int(a0))
 
     macro = Target.get_default_macro_info_dict() | dict(
         gender=.15, age=.5, height=.6 - .2 * (index % 2), weight=.5, muscle=.6)
@@ -113,25 +95,12 @@ def load(index, path):
     rig = next(o for o in set(bpy.data.objects) - b2 if o.type == "ARMATURE")
     material(mesh, COLOURS[index % len(COLOURS)])
     d = rig.data.bones
-    rest = lambda n: S.data.bones[n].head_local
-    k = ((d["thigh_l"].head_local - d["calf_l"].head_local).length
-         + (d["calf_l"].head_local - d["foot_l"].head_local).length) \
-        / ((rest("LeftUpLeg") - rest("LeftLeg")).length + (rest("LeftLeg") - rest("LeftFoot")).length)
-    fix, aligned = {}, {}
-    for tb, (sb, tc, sch) in MAP.items():
-        align = Matrix.Identity(3)
-        if tc:
-            align = (d[tc].head_local - d[tb].head_local).rotation_difference(SW @ (rest(sch) - rest(sb))).to_matrix()
-        elif tb.startswith("hand_"):
-            align = aligned["lowerarm_" + tb[-1]]
-        aligned[tb] = align
-        fix[tb] = (SW @ S.data.bones[sb].matrix_local.to_3x3()).inverted() @ align @ d[tb].matrix_local.to_3x3()
-    for tb, ref in level.items():
-        fix[tb] = ref.inverted() @ d[tb].matrix_local.to_3x3()
+    k = mpfb_motion.leg_scale(S, d, MAP)
+    fix = mpfb_motion.calibrate(S, d, MAP, SW, level)
     for b in rig.pose.bones:
         b.rotation_mode = "QUATERNION"
     S.hide_render = True
-    return dict(S=S, rig=rig, mesh=mesh, fix=fix, order=[b.name for b in d if b.name in MAP], k=k,
+    return dict(S=S, rig=rig, mesh=mesh, fix=fix, order=mpfb_motion.bone_order(d, MAP), k=k,
                 f0=f0, n=f1 - f0 + 1, ground=float(np.percentile(low, 5)), feet=feet, hips=hips)
 
 
@@ -159,12 +128,7 @@ def pose(p, i):
     hips = W_ @ S.pose.bones["Hips"].head
     floor = min((W_ @ S.pose.bones[n].head).z for n in p["feet"]) - p["ground"]
     rig.location = (0, 0, 0)
-    for tb in p["order"]:
-        b = rig.pose.bones[tb]
-        R = (W_ @ S.pose.bones[MAP[tb][0]].matrix).to_3x3().normalized() @ p["fix"][tb]
-        bpy.context.view_layer.update()
-        b.matrix = Matrix.Translation(b.head) @ R.to_4x4()
-    bpy.context.view_layer.update()
+    mpfb_motion.pose(rig, S, MAP, p["fix"], p["order"])
     ph = rig.pose.bones["pelvis"].head
     rig.location = ((hips.x - centre.x) * K - ph.x, (hips.y - centre.y) * K - ph.y, 0)
     bpy.context.view_layer.update()

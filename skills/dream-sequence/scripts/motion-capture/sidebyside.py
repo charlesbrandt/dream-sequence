@@ -13,47 +13,12 @@ import numpy as np
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")))
 from dreamkit import joints as joint_names
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mpfb_motion
 args = sys.argv[sys.argv.index("--") + 1:]
 clips = [(os.path.abspath(args[0]), args[1]), (os.path.abspath(args[2]), args[3])]
 out = os.path.abspath(args[4])
 stills = [int(x) for x in args[args.index("--stills") + 1].split(",")] if "--stills" in args else None
-
-
-# Both skeletons rest upright, but place their spine joints differently (MHR's pelvis segment rests 28 degrees
-# further back than MPFB's, its upper chest 26 further forward). Pointing these bones where the source's point
-# bends the body into a hump; they copy the source's turn from rest instead.
-UPRIGHT = {"pelvis", "spine_01", "spine_02", "spine_03", "neck_01"}
-
-
-def mhr_map():
-    """Target bone -> (source joint, next target bone, source joint it points at). Names are the MHR file's."""
-    j = lambda std: joint_names.native("mhr", std, "bvh")
-    m = {"pelvis": (j("Hips"), "spine_01", j("Spine1")), "spine_01": (j("Spine1"), "spine_02", j("Spine2")),
-         "spine_02": (j("Spine2"), "spine_03", j("Chest")), "spine_03": (j("Chest"), "neck_01", j("Neck1")),
-         "neck_01": (j("Neck1"), "head", j("Head")), "head": (j("Head"), None, None)}
-    for s, side in {"l": "Left", "r": "Right"}.items():
-        cl, ua, la, ha, th, ca, fo = (j(side + part) for part in ("Shoulder", "Arm", "ForeArm", "Hand", "Leg", "Shin", "Foot"))
-        m |= {f"clavicle_{s}": (cl, f"upperarm_{s}", ua), f"upperarm_{s}": (ua, f"lowerarm_{s}", la),
-              f"lowerarm_{s}": (la, f"hand_{s}", ha), f"hand_{s}": (ha, None, None),
-              f"thigh_{s}": (th, f"calf_{s}", ca), f"calf_{s}": (ca, f"foot_{s}", fo),
-              f"foot_{s}": (fo, None, None)}
-    return m
-
-
-def cmu_map():
-    """Target bone -> (source joint, next target bone, source joint it points at). Names are CMU's."""
-    j = lambda std: joint_names.native("cmu", std)
-    m = {"pelvis": (j("Hips"), "spine_02", j("Spine2")), "spine_01": (j("Spine1"), "spine_02", j("Spine2")),
-         "spine_02": (j("Spine2"), "spine_03", j("Chest")), "spine_03": (j("Chest"), "neck_01", j("Neck2")),
-         "neck_01": (j("Neck1"), "head", j("Head")), "head": (j("Head"), None, None)}
-    for s, side in {"l": "Left", "r": "Right"}.items():
-        m |= {f"clavicle_{s}": (j(side + "Shoulder"), f"upperarm_{s}", j(side + "Arm")),
-              f"upperarm_{s}": (j(side + "Arm"), f"lowerarm_{s}", j(side + "ForeArm")),
-              f"lowerarm_{s}": (j(side + "ForeArm"), f"hand_{s}", j(side + "Hand")), f"hand_{s}": (j(side + "Hand"), None, None),
-              f"thigh_{s}": (j(side + "Leg"), f"calf_{s}", j(side + "Shin")),
-              f"calf_{s}": (j(side + "Shin"), f"foot_{s}", j(side + "Foot")),
-              f"foot_{s}": (j(side + "Foot"), None, None)}
-    return m
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -79,7 +44,8 @@ def lowest(mesh):
 
 
 def dancer(path, kind, x0, rgb):
-    MAP = mhr_map() if kind == "mhr" else cmu_map()
+    MAP = (mpfb_motion.mhr_map(lambda n: joint_names.native("mhr", n, "bvh"))
+           if kind == "mhr" else mpfb_motion.SKELETONS["cmu"])
     before = set(bpy.data.objects)
     axes = dict(axis_forward="Y", axis_up="Z") if kind == "mhr" else {}
     bpy.ops.import_anim.bvh(filepath=path, update_scene_fps=False, use_fps_scale=True,
@@ -89,21 +55,8 @@ def dancer(path, kind, x0, rgb):
     f0, f1 = int(math.ceil(a0)) + (1 if kind == "cmu" else 0), int(a1)  # skip CMU's added T-pose
     head = lambda n: S.matrix_world @ S.pose.bones[n].head
     lhip, rhip = MAP["thigh_l"][0], MAP["thigh_r"][0]
-    # Calibrate with the source's *rest* pose facing the way the MPFB rest pose does.
-    # Doing it after the turn to camera twists the body by however far the first
-    # frame has turned from rest (171 degrees on our dance: hips backwards).
-    M0 = S.matrix_world.to_3x3().normalized()
-    rl = M0 @ (S.data.bones[lhip].head_local - S.data.bones[rhip].head_local)
-    SW = Matrix.Rotation(-math.atan2(rl.y, rl.x), 3, "Z") @ M0
-    # CMU's head at zero rotation looks down. Its added T-pose frame is what "looking
-    # straight ahead" is, so neck and head are calibrated from that instead.
-    level = {}
-    if kind == "cmu":
-        sc.frame_set(int(a0))
-        tl = head(lhip) - head(rhip)
-        turn = Matrix.Rotation(-math.atan2(tl.y, tl.x), 3, "Z")
-        level = {tb: turn @ (S.matrix_world @ S.pose.bones[MAP[tb][0]].matrix).to_3x3().normalized()
-                 for tb in ("neck_01", "head")}
+    SW = mpfb_motion.facing(S, lhip, rhip)
+    level = mpfb_motion.tpose_level(S, MAP, int(a0)) if kind == "cmu" else None
     sc.frame_set(f0)
     lat = head(lhip) - head(rhip)
     S.matrix_world = Matrix.Rotation(-math.atan2(lat.y, lat.x), 4, "Z") @ S.matrix_world
@@ -123,23 +76,9 @@ def dancer(path, kind, x0, rgb):
     rig = next(o for o in set(bpy.data.objects) - b2 if o.type == "ARMATURE")
     material(mesh, rgb)
     d = rig.data.bones
-    rest = lambda n: S.data.bones[n].head_local
-    calf, foot = MAP["calf_l"][0], MAP["foot_l"][0]
-    k = ((d["thigh_l"].head_local - d["calf_l"].head_local).length
-         + (d["calf_l"].head_local - d["foot_l"].head_local).length) \
-        / ((rest(lhip) - rest(calf)).length + (rest(calf) - rest(foot)).length)
-    fix, aligned = {}, {}
-    for tb, (sb, tc, sch) in MAP.items():
-        align = Matrix.Identity(3)
-        if tc and tb not in UPRIGHT:
-            align = (d[tc].head_local - d[tb].head_local).rotation_difference(SW @ (rest(sch) - rest(sb))).to_matrix()
-        elif tb.startswith("hand_"):
-            align = aligned["lowerarm_" + tb[-1]]
-        aligned[tb] = align
-        fix[tb] = (SW @ S.data.bones[sb].matrix_local.to_3x3()).inverted() @ align @ d[tb].matrix_local.to_3x3()
-    for tb, ref in level.items():
-        fix[tb] = ref.inverted() @ d[tb].matrix_local.to_3x3()
-    order = [b.name for b in d if b.name in MAP]
+    k = mpfb_motion.leg_scale(S, d, MAP)
+    fix = mpfb_motion.calibrate(S, d, MAP, SW, level)
+    order = mpfb_motion.bone_order(d, MAP)
     for b in rig.pose.bones:
         b.rotation_mode = "QUATERNION"
     print(f"SIDE {os.path.basename(path)}: frames {f0}-{f1} ({(f1-f0+1)/30:.1f}s) scale {k:.4f} "
@@ -156,12 +95,7 @@ def pose(c, i):
     hips = W @ S.pose.bones[c["MAP"]["pelvis"][0]].head
     floor = min((W @ S.pose.bones[n].head).z for n in c["feet"]) - c["ground"]
     rig.location = (0, 0, 0)
-    for tb in c["order"]:
-        p = rig.pose.bones[tb]
-        R = (W @ S.pose.bones[c["MAP"][tb][0]].matrix).to_3x3().normalized() @ c["fix"][tb]
-        bpy.context.view_layer.update()
-        p.matrix = Matrix.Translation(p.head) @ R.to_4x4()
-    bpy.context.view_layer.update()
+    mpfb_motion.pose(rig, S, c["MAP"], c["fix"], c["order"])
     ph = rig.pose.bones["pelvis"].head
     xy = (Vector((hips.x, hips.y)) - c["xy0"]) * c["k"]
     rig.location = (xy.x + c["x0"] - ph.x, xy.y - ph.y, 0)

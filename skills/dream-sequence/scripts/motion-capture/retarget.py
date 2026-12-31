@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fingers import HandMap
+import mpfb_motion
 from dreamkit import joints as joint_names
 args = sys.argv[sys.argv.index("--") + 1:]
 src, out = os.path.abspath(args[0]), os.path.abspath(args[1])
@@ -37,20 +38,8 @@ for o in sc.objects:
 acts = list(bpy.data.actions)
 f0 = int(min(a.frame_range[0] for a in acts)); f1 = int(max(a.frame_range[1] for a in acts))
 B = lambda std: joint_names.native("mhr", std, "glb")  # standard name -> the GLB's bone_NNN
-# target bone: (source joint, target child for direction, source child for direction); names are SOMA's
-MAP = {"pelvis": ("Hips", "spine_01", "Spine1"), "spine_01": ("Spine1", "spine_02", "Spine2"),
-       "spine_02": ("Spine2", "spine_03", "Chest"), "spine_03": ("Chest", "neck_01", "Neck1"),
-       "neck_01": ("Neck1", "head", "Head"), "head": ("Head", None, None)}
-for s_, side in {"l": "Left", "r": "Right"}.items():
-    cl, ua, la, ha, th, ca, fo = (side + part for part in ("Shoulder", "Arm", "ForeArm", "Hand", "Leg", "Shin", "Foot"))
-    MAP |= {f"clavicle_{s_}": (cl, f"upperarm_{s_}", ua), f"upperarm_{s_}": (ua, f"lowerarm_{s_}", la),
-            f"lowerarm_{s_}": (la, f"hand_{s_}", ha),
-            f"thigh_{s_}": (th, f"calf_{s_}", ca), f"calf_{s_}": (ca, f"foot_{s_}", fo), f"foot_{s_}": (fo, None, None)}
-
-# Both skeletons rest upright, but place their spine joints differently (MHR's pelvis segment rests 28 degrees
-# further back than MPFB's, its upper chest 26 further forward). Pointing these bones where the source's point
-# bends the body into a hump; they copy the source's turn from rest instead.
-UPRIGHT = {"pelvis", "spine_01", "spine_02", "spine_03", "neck_01"}
+# hands are not in the map: wrists and fingers come from fingers.py
+MAP = {tb: m for tb, m in mpfb_motion.mhr_map(B).items() if not tb.startswith("hand_")}
 
 def material(obj, rgb):
     m = bpy.data.materials.new("clay"); m.use_nodes = True
@@ -75,16 +64,8 @@ plan = []
 for n, (name, rig, mesh) in enumerate(targets):
     d = rig.data.bones
     leg = (d["thigh_l"].head_local - d["calf_l"].head_local).length + (d["calf_l"].head_local - d["foot_l"].head_local).length
-    fix = {}
-    for tb, (si, tc, sch) in MAP.items():
-        rest_s = SW @ S.data.bones[B(si)].matrix_local.to_3x3()
-        align = Matrix.Identity(3)
-        if tc and tb not in UPRIGHT:
-            tdir = d[tc].head_local - d[tb].head_local
-            sdir = SW @ (shead(sch) - shead(si))
-            align = tdir.rotation_difference(sdir).to_matrix()
-        fix[tb] = rest_s.inverted() @ align @ d[tb].matrix_local.to_3x3()
-    order = [b.name for b in d if b.name in MAP]
+    fix = mpfb_motion.calibrate(S, d, MAP, SW)
+    order = mpfb_motion.bone_order(d, MAP)
     for b in rig.pose.bones:
         b.rotation_mode = "QUATERNION"
     plan.append((rig, mesh, leg / src_leg, fix, order, 1.6 * (n + 1), HandMap(S, rig)))
@@ -101,12 +82,7 @@ for f in (range(f0, f1 + 1) if still is None else [still]):
     floor = lowest(smesh)
     for rig, mesh, k, fix, order, x0, hands in plan:
         rig.location = (0, 0, 0)
-        for tb in order:
-            p = rig.pose.bones[tb]
-            R = (W @ S.pose.bones[B(MAP[tb][0])].matrix).to_3x3().normalized() @ fix[tb]
-            bpy.context.view_layer.update()
-            p.matrix = Matrix.Translation(p.head) @ R.to_4x4()
-        bpy.context.view_layer.update()
+        mpfb_motion.pose(rig, S, MAP, fix, order)
         hands.apply(f)
         ph = rig.pose.bones["pelvis"].head
         rig.location = (hips.x * k + x0 - ph.x, hips.y * k - ph.y, 0)

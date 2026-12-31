@@ -1,6 +1,7 @@
-"""Run inside Blender by test_retarget_spine.py. A made-up skeleton with our captures' joint names and
-spine angles goes through sidebyside.py and retarget.py; prints one SPINE line of JSON for each.
-Frame 1 is the rest pose, frame 2 bends 20 degrees forward at Spine2."""
+"""Run inside Blender by test_retarget_spine.py. Made-up skeletons with our captures' joint names and
+spine angles go through every way of putting a capture on a body (mpfb_motion.apply_bvh, sidebyside.py,
+retarget.py, synth.py); prints one SPINE line of JSON for each. A straight frame is the rest pose, a bent
+one leans 20 degrees further forward from the third spine bone up."""
 import bpy, json, math, os, sys
 from mathutils import Vector
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -72,9 +73,11 @@ open(bvh, "w").write("\n".join(lines + ["MOTION", "Frames: 2", "Frame Time: 0.03
 
 
 def leans(rig, posed):
-    pts = [(rig.pose.bones[b].head if posed else rig.data.bones[b].head_local) for b in CHAIN]
-    # MPFB faces -Y: forward is -y
-    return [math.degrees(math.atan2(-(b.y - a.y), b.z - a.z)) for a, b in zip(pts, pts[1:])]
+    at = lambda b: rig.pose.bones[b].head if posed else rig.data.bones[b].head_local
+    pts = [at(b) for b in CHAIN]
+    across = at("thigh_l") - at("thigh_r")
+    forward = Vector((across.y, -across.x, 0)).normalized()  # MPFB at rest faces -Y
+    return [math.degrees(math.atan2((b - a).dot(forward), b.z - a.z)) for a, b in zip(pts, pts[1:])]
 
 
 def report(tool, rest, straight, bent):
@@ -118,3 +121,65 @@ for frame in (1, 2):
     bpy.context.scene.frame_set(frame)
     got.append(leans(rig, True))
 report("retarget", leans(rig, False), *got)
+
+# The CMU side: the same idea with CMU's joint names, its zero-length LowerBack and Neck, and the T-pose
+# frame it adds in front. synth.py needs at least 15 frames after that one.
+def cmu_limb(side, sign):
+    return ((side + "Shoulder", (sign * 3, 0, 5), [(side + "Arm", (sign * 14, 0, 0), [
+        (side + "ForeArm", (sign * 28, 0, -2), [(side + "Hand", (sign * 25, 0, -2), [])])])]),
+        (side + "UpLeg", (sign * 9, 0, -2), [(side + "Leg", (0, -1, -42), [(side + "Foot", (0, 1, -41), [])])]))
+
+
+arm_l, leg_l = cmu_limb("Left", 1)
+arm_r, leg_r = cmu_limb("Right", -1)
+tree = ("Hips", (0, 0, 93), [("LowerBack", (0, 0, 0), [("Spine", up(-20, 6), [("Spine1", up(6, 11), [
+    ("Neck", up(-3, 12), [("Neck1", (0, 0, 0), [("Head", up(25, 20), [])])]), arm_l, arm_r])])]), leg_l, leg_r])
+lines, order, offsets = ["HIERARCHY"], [], {}
+write(tree, "ROOT", 0)
+walk(tree)
+rows = [" ".join("%.4f %.4f %.4f %.1f 0 0" % (*offsets[j], 20 if (j == "Spine" and f > 10) else 0)
+                 for j in order) for f in range(21)]
+cmu = os.path.join(work, "cmu.bvh")
+open(cmu, "w").write("\n".join(lines + ["MOTION", "Frames: 21", "Frame Time: 0.033333", *rows]) + "\n")
+
+
+def both(rig, straight, bent):
+    got = []
+    for frame in (straight, bent):
+        bpy.context.scene.frame_set(frame)
+        got.append(leans(rig, True))
+    return (leans(rig, False), *got)
+
+
+# apply_bvh: the film and character tools
+import addon_utils, importlib
+bpy.ops.wm.read_factory_settings(use_empty=True)
+addon_utils.enable("bl_ext.blender_org.mpfb", default_set=True)
+sys.path.insert(0, SCRIPTS)
+import mpfb_motion
+Human = importlib.import_module("bl_ext.blender_org.mpfb.services.humanservice").HumanService
+bpy.context.scene.render.fps = 30
+mesh = Human.create_human()
+rig = Human.add_builtin_rig(mesh, "game_engine")
+n, _ = mpfb_motion.apply_bvh(rig, cmu)
+report("apply_bvh", *both(rig, 1, n))
+
+# synth.py: everything before it builds its scenery
+path = os.path.join(SCRIPTS, "synth.py")
+ns = {"__file__": path, "__name__": "tested"}
+sys.argv = ["x", "--", os.path.join(work, "synth"), "--clips", cmu]
+exec(compile(open(path).read().split("\nbpy.ops.mesh.primitive_plane_add")[0], path, "exec"), ns)
+report("synth", *both(ns["people"][0]["rig"], 1, ns["N"]))
+
+# sidebyside.py on a CMU clip
+path = os.path.join(SCRIPTS, "sidebyside.py")
+ns = {"__file__": path, "__name__": "tested"}
+sys.argv = ["x", "--", cmu, "cmu", cmu, "cmu", work]
+exec(compile(open(path).read().split("\ndancers = [")[0], path, "exec"), ns)
+c = ns["dancer"](cmu, "cmu", 0.0, (.5, .5, .5))
+got = []
+for i in (0, c["n"] - 1):
+    ns["pose"](c, i)
+    bpy.context.view_layer.update()
+    got.append(leans(c["rig"], True))
+report("sidebyside-cmu", leans(c["rig"], False), *got)

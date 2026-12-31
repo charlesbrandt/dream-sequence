@@ -156,6 +156,10 @@ Retargeting onto it needed a bone map and, per bone, the source's world rotation
 a fixed offset that aligns the two rest directions. See `retarget.py` in the folder
 above. Re-pin planted feet afterwards; different legs make them slide again.
 
+**The shared code is `../scripts/motion-capture/mpfb_motion.py`** (2026-12-31): skeleton maps, rest-pose
+calibration, the spine, neck and head rules, and `apply_bvh`. Fix motion transfer there, not in a caller, and run
+`tests/test_retarget_spine.py`, which covers every way in.
+
 From retargeting BVH files (2026-12-15, worked example `sidebyside.py` in that folder):
 
 - **Compute the offsets with both rest poses facing the same way**, and turn the
