@@ -259,6 +259,14 @@ swing and roll, head against chest, joint ranges, arm clearance, jumps. `harness
 `pose.npz`; nothing writes one there yet. No limit is verified at a primary source, and `mirror_rest` flags one CMU
 skeleton's own asymmetry. It cannot see a whole-torso heading error: that needs truth.
 
+## Checking for body collisions
+
+`collision.py` (inside Blender, on any animated MPFB rig: `collision.run(mesh, rig)` then `collision.summary(result)`)
+reports, per frame, how deep hands and forearms go into the torso, hips, thighs, head and other arm, and one leg into the
+other, including pass-throughs between frames. A pair fails at 5 or more vertices over 10 mm; 5 mm of contact is allowed.
+About 10 s per 120 frames. Thresholds are proposed, not checked against capture data. Upper arms, feet, hair and clothing
+are not checked. It only detects: retargeting onto a body with other proportions still puts hands into the hips.
+
 ## Not done yet
 
 - Hand contacts are not re-solved for a new body's proportions.
