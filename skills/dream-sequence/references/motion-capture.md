@@ -266,7 +266,7 @@ reports, per frame, how deep hands and forearms go into the torso, hips, thighs,
 other, including pass-throughs between frames (checked at 3 in-between poses per frame, `cfg["tunnel"]="substep"`;
 the earlier straight-line rule, `"chord"`, reported pass-throughs that the motion, which curves round the hip, did not
 make). A pair fails at 5 or more vertices over 10 mm; 5 mm of contact is allowed.
-About 10 s per 120 frames. Thresholds are proposed, not checked against capture data. Upper arms, feet, hair and clothing
+About 25 s per 120 frames (11 under `"chord"`). Thresholds are proposed, not checked against capture data. Upper arms, feet, hair and clothing
 are not checked. It only detects: retargeting onto a body with other proportions still puts hands into the hips.
 
 ## Not done yet
