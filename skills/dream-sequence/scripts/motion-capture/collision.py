@@ -12,14 +12,29 @@ other leg. A nearest-triangle query gives each source vertex its distance to tha
 outward normal of the nearest triangle. Depth is the distance for a vertex inside the surface, in mm. The category of the
 nearest triangle names the part it is in (torso, legs, arm_other, head), so a pair is "hand_l vs torso" and so on.
 
-Fast motion. A vertex can cross a thin part between two frames (a hand swinging through the hip). For each source vertex
-the segment from its previous frame position to this one is cast against this frame's surface: two or more hits with
-both ends outside is a pass-through, and the distance between the first and last hit is its depth (chord). Body motion
-within a frame is not modelled, so a pass-through is an estimate.
+Fast motion. A vertex can cross a thin part between two frames (a hand swinging through the hip). A vertex outside at
+both frame ends that gets deep in between is a pass-through; two rules decide this.
+
+The rule is chosen by cfg["tunnel"].
+
+"chord" (the first version; pass it to reproduce its numbers). A source vertex outside at both frame ends is tested against
+the straight segment between its two positions. Two or more surface hits on that segment make a pass-through, whose
+depth is the distance between the first and last hit. A straight chord can cut through a convex part that the real
+motion goes around (a hand swinging round the hip), and it can miss an entry whose path curves in, so it is no longer the
+default.
+
+"substep" (the default). The same vertex is tested at N-1 in-between poses of the interval, t = i/N. Each
+pose is Blender's own evaluation at that sub-frame, so the keyed rotations (Blender's F-curve interpolation of each
+quaternion component, not a slerp), the root and the shape keys are at the values Blender plays between keys. The
+depth is the deepest signed distance the vertex reaches at any of those poses, the pass-through depth (mm) in the same
+sense as a frame depth. It is counted when it is at least fail_mm, with the same min_verts rule per frame. The chord of
+the same vertex is logged beside it (chord_mm) for comparison. No chord prefilter is used: every vertex outside at both
+ends is tested, so the chord cannot hide an entry. Limit: the poses are sampled, so an object thinner than about one
+sub-interval of the vertex's travel can fall between samples.
 
 Resting contact: depths up to contact_mm are not counted. A frame fails a pair when at least min_verts vertices of it are
-deeper than fail_mm (one vertex is noise). A pass-through counts as a deep vertex when its chord is at least fail_mm, and
-fails the frame the same way (min_verts such vertices). The upper arm is not in the check: its root is inside the torso
+deeper than fail_mm (one vertex is noise). A pass-through counts as a deep vertex when its depth (the chord, under "chord") is at least fail_mm,
+and fails the frame the same way (min_verts such vertices). The upper arm is not in the check: its root is inside the torso
 by design (the shoulder joint), and armchest.py measures it.
 
 Known answers (character-lab avatar/motion-check/validate.py): rest and arms out pass; a hand on the thigh at touching
@@ -32,7 +47,8 @@ FINGERS = ("index", "middle", "ring", "pinky", "thumb")
 TORSO_BONES = ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "clavicle")
 HEAD_BONES = ("head", "eye")
 DMAX_M = 0.10            # a vertex farther than this from the surface is not in contact, and its sign is not used
-DEFAULTS = dict(contact_mm=5.0, fail_mm=10.0, min_verts=5)
+DEFAULTS = dict(contact_mm=5.0, fail_mm=10.0, min_verts=5, tunnel="substep", substeps=4)
+TUNNEL_RULES = ("chord", "substep")
 CATEGORIES = ("torso", "legs", "arm_other", "head")
 
 
@@ -109,6 +125,16 @@ def runs(flags):
     if start is not None:
         out.append((start, last))
     return out
+
+
+def interval_worst(depths_mm):
+    """Substep rule, per vertex: depths_mm is (S, m), depth (mm, 0 outside) of m vertices at S in-between poses of a
+    frame interval. Returns (deepest depth over the poses, index of the pose where it is)."""
+    d = np.asarray(depths_mm, float)
+    if d.ndim != 2 or d.shape[1] == 0:
+        return np.zeros(0), np.zeros(0, dtype=int)
+    k = np.argmax(d, axis=0)
+    return d[k, np.arange(d.shape[1])], k
 
 
 def chord_mm(hits_m):
@@ -243,6 +269,11 @@ def run(body, rig, frames=None, cfg=None, sides=("l", "r"), progress=None, extra
     kept in result["captured"][frame][source] = (vertex indices, depths mm, category); the scene is left at the last
     frame. Vertex indices are the evaluated mesh's (the body's kept vertices, in base order).
 
+    cfg["tunnel"] selects the pass-through rule between two frames (see the module docstring): "substep" (the default,
+    in-between poses from Blender's own evaluation at sub-frames) or "chord" (the rule of the first version).
+    cfg["substeps"] is the number of sub-intervals per frame for "substep" (default 4); a gap of several frames between
+    two checked frames gets that many for each frame of the gap.
+
     Returns a dict: pairs (per pair: max depth, frame and bone; fail frames and runs; pass-throughs), per_frame (one
     {pair: verdict} row per frame), config, n_frames, frame_range, seconds, fail_frames_total.
     """
@@ -251,6 +282,10 @@ def run(body, rig, frames=None, cfg=None, sides=("l", "r"), progress=None, extra
     from mathutils.bvhtree import BVHTree
     c = dict(DEFAULTS)
     c.update(cfg or {})
+    if c["tunnel"] not in TUNNEL_RULES:
+        raise ValueError(f"tunnel rule {c['tunnel']!r} is not one of {TUNNEL_RULES}")
+    if c["tunnel"] == "substep" and int(c["substeps"]) < 2:
+        raise ValueError("substeps must be 2 or more")
     sc = bpy.context.scene
     frames = list(frames) if frames is not None else list(range(sc.frame_start, sc.frame_end + 1))
     bones = list(rig.data.bones.keys())
@@ -292,16 +327,9 @@ def run(body, rig, frames=None, cfg=None, sides=("l", "r"), progress=None, extra
     out = {n: dict(max_mm=0.0, max_frame=frames[0], max_bone="", min_gap_mm=np.inf, min_gap_frame=None,
                    fail_frames=set(), tunnel_count={}, tunnels=[], tunnel_max_mm=0.0, tunnel_frame=None)
            for n in pair_names}
-    per_frame = []
-    prev = {}
-    captured = {}
-    t0 = time.time()
-    for k, f in enumerate(frames):
-        sc.frame_set(f)
-        bpy.context.view_layer.update()
-        W, tri = _evaluate(body)
-        normals = _tri_normals(W, tri)
-        # the surfaces for this frame: a BVH built over the faces of each surface, with the category of each face
+
+    def build(W, tri, normals):
+        """A BVH per surface for one pose (the face masks and categories are set on the first frame)."""
         built = {}
         for key, sf in surfaces.items():
             if "keep" not in sf:
@@ -316,6 +344,61 @@ def run(body, rig, frames=None, cfg=None, sides=("l", "r"), progress=None, extra
             keep = sf["keep"]
             bvh = BVHTree.FromPolygons(W.tolist(), tri[keep].tolist(), all_triangles=False)
             built[key] = (bvh, normals[keep], sf["cat"])
+        return built
+
+    def measure(src, bvh, nrm, Ws):
+        """Signed depth (mm, inside positive) and nearest-face index of each source vertex against one surface."""
+        idx = src["idx"]
+        sd = np.zeros(len(idx))
+        dep = np.zeros(len(idx))
+        fis = np.zeros(len(idx), dtype=int)
+        for j, vi in enumerate(idx):
+            d, fi = _signed(bvh, nrm, Ws[vi])
+            sd[j] = d if np.isfinite(d) else DMAX_M
+            dep[j] = max(0.0, -d) * 1000.0 if np.isfinite(d) else 0.0
+            fis[j] = fi
+        return sd, dep, fis
+
+    def interval_samples(f_prev, f):
+        """substep rule: for the frame interval (f_prev, f), every source vertex's depth (mm) and category at the
+        N-1 interior sub-poses t = i/N. The poses are Blender's own evaluation at that sub-frame (keyed rotations as
+        Blender interpolates them, root, shape keys), so nothing here assumes a slerp. Returns {source: (depths, cats)},
+        each (N-1, m); the scene is left at frame f."""
+        N = int(c["substeps"]) * max(1, int(np.ceil(abs(f - f_prev))))
+        acc = {src["name"]: ([], []) for src in sources if len(src["idx"])}
+        for i in range(1, N):
+            g = f_prev + (f - f_prev) * i / N
+            whole = int(np.floor(g))
+            sc.frame_set(whole, subframe=float(g - whole))
+            bpy.context.view_layer.update()
+            Wt, trit = _evaluate(body)
+            built_t = build(Wt, trit, _tri_normals(Wt, trit))
+            for src in sources:
+                if len(src["idx"]) == 0:
+                    continue
+                bvh, nrm, cats = built_t[src["surf"]]
+                Ws = _evaluate(src["obj"])[0] if "obj" in src else Wt
+                _, dep, fis = measure(src, bvh, nrm, Ws)
+                acc[src["name"]][0].append(dep)
+                acc[src["name"]][1].append(cats[fis])
+        sc.frame_set(f)
+        bpy.context.view_layer.update()
+        return {k: (np.array(v[0]), np.array(v[1], dtype=object)) for k, v in acc.items() if v[0]}
+
+    per_frame = []
+    prev = {}
+    captured = {}
+    t0 = time.time()
+    last_f = None
+    for k, f in enumerate(frames):
+        sc.frame_set(f)
+        bpy.context.view_layer.update()
+        W, tri = _evaluate(body)
+        normals = _tri_normals(W, tri)
+        built = build(W, tri, normals)
+        interval = {}
+        if c["tunnel"] == "substep" and last_f is not None:
+            interval = interval_samples(last_f, f)
         row = {"frame": f}
         for src in sources:
             idx = src["idx"]
@@ -323,14 +406,7 @@ def run(body, rig, frames=None, cfg=None, sides=("l", "r"), progress=None, extra
                 continue
             bvh, nrm, cats = built[src["surf"]]
             Ws = _evaluate(src["obj"])[0] if "obj" in src else W
-            sd = np.zeros(len(idx))
-            dep = np.zeros(len(idx))
-            fis = np.zeros(len(idx), dtype=int)
-            for j, vi in enumerate(idx):
-                d, fi = _signed(bvh, nrm, Ws[vi])
-                sd[j] = d if np.isfinite(d) else DMAX_M
-                dep[j] = max(0.0, -d) * 1000.0 if np.isfinite(d) else 0.0
-                fis[j] = fi
+            sd, dep, fis = measure(src, bvh, nrm, Ws)
             dep_cat = cats[fis]
             if f in capture:
                 captured.setdefault(f, {})[src["name"]] = (idx.copy(), dep.copy(), dep_cat.copy())
@@ -351,29 +427,42 @@ def run(body, rig, frames=None, cfg=None, sides=("l", "r"), progress=None, extra
                     o["max_bone"] = src["name"] if "obj" in src else (dom_ev[idx[jm]] or "")
                 if v["fail"]:
                     o["fail_frames"].add(f)
-            # pass-throughs: the segment from the previous frame (both ends outside) against this frame's surface
+            # pass-throughs: a vertex outside at both frame ends (the interval's in-between poses are not the ends)
             if src["name"] in prev:
                 pW, psd = prev[src["name"]]
-                for j, vi in enumerate(idx):
-                    if psd[j] <= 0 or sd[j] <= 0:
-                        continue
-                    hits = _crossing_hits(bvh, pW[j], Ws[vi])
-                    if len(hits) < 2:
-                        continue
-                    cat = cats[hits[0][1]]
-                    name = _pair_name(src, cat)
-                    if name is None:
-                        continue
-                    ch = chord_mm([h[0] for h in hits])
-                    o = out[name]
-                    o["tunnels"].append(dict(frame=f, chord_mm=round(ch, 2),
-                                             vertex_bone=src["name"] if "obj" in src else (dom_ev[vi] or "")))
-                    if ch > o["tunnel_max_mm"]:
-                        o["tunnel_max_mm"], o["tunnel_frame"] = ch, f
-                    if ch >= c["fail_mm"]:
-                        o["tunnel_count"][f] = o["tunnel_count"].get(f, 0) + 1
+                if c["tunnel"] == "chord":
+                    for j, vi in enumerate(idx):
+                        if psd[j] <= 0 or sd[j] <= 0:
+                            continue
+                        hits = _crossing_hits(bvh, pW[j], Ws[vi])
+                        if len(hits) < 2:
+                            continue
+                        cat = cats[hits[0][1]]
+                        name = _pair_name(src, cat)
+                        if name is None:
+                            continue
+                        ch = chord_mm([h[0] for h in hits])
+                        _record_tunnel(out[name], f, ch, _vbone(src, vi, dom_ev), c)
+                elif src["name"] in interval:
+                    dm, cm = interval[src["name"]]
+                    dmaxs, kks = interval_worst(dm)
+                    for j, vi in enumerate(idx):
+                        if psd[j] <= 0 or sd[j] <= 0:
+                            continue
+                        kk = int(kks[j])
+                        dmax = float(dmaxs[j])
+                        if dmax <= c["contact_mm"]:
+                            continue
+                        name = _pair_name(src, cm[kk, j])
+                        if name is None:
+                            continue
+                        # the chord of the same vertex, logged beside the sub-step depth: what the first rule saw
+                        hits = _crossing_hits(bvh, pW[j], Ws[vi])
+                        ch = chord_mm([h[0] for h in hits]) if len(hits) >= 2 else 0.0
+                        _record_tunnel(out[name], f, dmax, _vbone(src, vi, dom_ev), c, chord=ch)
             prev[src["name"]] = (Ws[idx].copy(), sd)
         per_frame.append(row)
+        last_f = f
         if progress:
             progress(k + 1, len(frames))
     for name, o in out.items():
@@ -388,6 +477,24 @@ def run(body, rig, frames=None, cfg=None, sides=("l", "r"), progress=None, extra
     total = sum(len(o["fail_frames"]) for o in out.values())
     return dict(pairs=out, per_frame=per_frame, config=c, n_frames=len(frames), frame_range=(frames[0], frames[-1]),
                 seconds=time.time() - t0, fail_frames_total=total, captured=captured)
+
+
+def _vbone(src, vi, dom_ev):
+    return src["name"] if "obj" in src else (dom_ev[vi] or "")
+
+
+def _record_tunnel(o, f, depth, vbone, c, chord=None):
+    """Book one pass-through event on its pair: the depth is the chord (chord rule) or the deepest in-between sub-pose
+    (substep rule). chord is the straight chord of the same vertex, logged in the substep rule for comparison."""
+    if chord is None:
+        entry = dict(frame=f, chord_mm=round(depth, 2), vertex_bone=vbone)
+    else:
+        entry = dict(frame=f, chord_mm=round(chord, 2), depth_mm=round(depth, 2), vertex_bone=vbone, method="substep")
+    o["tunnels"].append(entry)
+    if depth > o["tunnel_max_mm"]:
+        o["tunnel_max_mm"], o["tunnel_frame"] = depth, f
+    if depth >= c["fail_mm"]:
+        o["tunnel_count"][f] = o["tunnel_count"].get(f, 0) + 1
 
 
 def _face_category(dom_ev, face, key):
