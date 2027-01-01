@@ -251,6 +251,14 @@ capture's segments. Aiming the spine too gave a humped, arched back (fixed 2026-
 on 2026-12-31). All of it is in `../scripts/motion-capture/mpfb_motion.py`: fix it there and run
 `tests/test_retarget_spine.py`. Check a new body or skeleton by rendering it side-on beside the captured mesh.
 
+## Checking for unnatural poses
+
+`pose_export.py` (inside Blender) writes a rig's rest and posed frames to `pose.npz`; `pose_check.py POSE.npz` reports,
+per frame and check, the value, limit, residual and the bones that could absorb it: girdle twist against hips, clavicle
+swing and roll, head against chest, joint ranges, arm clearance, jumps. `harness.py` runs it when a case folder has a
+`pose.npz`; nothing writes one there yet. No limit is verified at a primary source, and `mirror_rest` flags one CMU
+skeleton's own asymmetry. It cannot see a whole-torso heading error: that needs truth.
+
 ## Not done yet
 
 - Hand contacts are not re-solved for a new body's proportions.

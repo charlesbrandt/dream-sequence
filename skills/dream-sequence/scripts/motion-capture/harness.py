@@ -16,6 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import mocap  # noqa: E402
+import pose_check  # noqa: E402
 import score  # noqa: E402
 
 CASES = {
@@ -77,6 +78,11 @@ def main() -> None:
             mocap.sh(cmd)
             report = score.score(score.load_capture(out), score.load_truth(folder / "truth.json"))
             report["failures"] = score.failures(report)
+            rig_pose = folder / "pose.npz"       # exported from a rigged blend by pose_export.py, if there is one
+            if rig_pose.is_file():
+                checks, skipped = pose_check.run_all(pose_check.Pose.load(rig_pose))
+                report["pose_checks"] = pose_check.report(checks, skipped)
+                report["failures"] += pose_check.failures(checks)
         except (subprocess.CalledProcessError, ValueError) as e:
             report = {"failures": [f"did not finish: {e}"]}
         (folder / "report.json").write_text(json.dumps(report, indent=1))
