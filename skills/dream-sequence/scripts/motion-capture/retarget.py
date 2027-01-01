@@ -75,6 +75,10 @@ def lowest(mesh):
     e = mesh.evaluated_get(dg); m = e.to_mesh()
     z = min((e.matrix_world @ v.co).z for v in m.vertices); e.to_mesh_clear()
     return z
+# Placement: each body starts where the capture starts (HIPS0) and covers the capture's travel scaled by its leg
+# ratio k (the apply_bvh form). Height is not scaled: the floor is where the capture's floor is.
+sc.frame_set(f0)
+HIPS0 = S.matrix_world @ S.pose.bones[B("Hips")].head
 for f in (range(f0, f1 + 1) if still is None else [still]):
     sc.frame_set(f)
     W = S.matrix_world.copy()
@@ -85,9 +89,11 @@ for f in (range(f0, f1 + 1) if still is None else [still]):
         mpfb_motion.pose(rig, S, MAP, fix, order)
         hands.apply(f)
         ph = rig.pose.bones["pelvis"].head
-        rig.location = (hips.x * k + x0 - ph.x, hips.y * k - ph.y, 0)
+        x = HIPS0.x + (hips.x - HIPS0.x) * k + x0
+        y = HIPS0.y + (hips.y - HIPS0.y) * k
+        rig.location = (x - ph.x, y - ph.y, 0)
         bpy.context.view_layer.update()
-        rig.location.z = floor * k - lowest(mesh)
+        rig.location.z = floor - lowest(mesh)
         rig.keyframe_insert("location", frame=f)
         for tb in order:
             rig.pose.bones[tb].keyframe_insert("rotation_quaternion", frame=f)
